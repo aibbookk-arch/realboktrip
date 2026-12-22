@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 여행 공간(spaces/여행코드) 안의 데이터만 읽고 쓸 수 있음.
+    // 코드(12자 이상)를 아는 사람만 경로를 알 수 있고, 공간 목록 전체 조회는 막혀 있음.
+    match /spaces/{code}/{rest=**} {
+      allow read, write: if request.auth != null
+                         && code.matches('^[a-z0-9]{12,40}$');
+    }
+  }
+}
