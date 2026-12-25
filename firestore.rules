@@ -1,11 +1,66 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 여행 공간(spaces/여행코드) 안의 데이터만 읽고 쓸 수 있음.
-    // 코드(12자 이상)를 아는 사람만 경로를 알 수 있고, 공간 목록 전체 조회는 막혀 있음.
-    match /spaces/{code}/{rest=**} {
-      allow read, write: if request.auth != null
-                         && code.matches('^[a-z0-9]{12,40}$');
+
+    function signedIn() { return request.auth != null; }
+    function validCode(code) { return code.matches('^[a-z0-9]{12,40}$'); }
+    function spacePath(code) { return /databases/$(database)/documents/spaces/$(code); }
+    // 수락된 사람(approved)인지
+    function approved(code) {
+      return signedIn() && exists(spacePath(code))
+        && get(spacePath(code)).data.members[request.auth.uid].status == 'approved';
+    }
+    // 이번 변경이 members 안의 "내 항목"만 바꾸는지
+    function onlyMyEntry() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+        && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid]);
+    }
+    function recoveryOk(code) {
+      return exists(/databases/$(database)/documents/spaces/$(code)/_join/$(request.auth.uid))
+        && get(/databases/$(database)/documents/spaces/$(code)/_join/$(request.auth.uid)).data.code
+           == get(/databases/$(database)/documents/spaces/$(code)/_private/recovery).data.code;
+    }
+
+    // 여행 공간 문서: 함께 쓰는 사람 목록(이름·상태·마지막 접속)
+    match /spaces/{code} {
+      // 코드를 아는 사람은 누가 함께하는지(이름) 볼 수 있음 — 참여 요청 화면에 필요
+      allow get: if signedIn() && validCode(code);
+      // 처음 만드는 사람이 주인(owner)
+      allow create: if signedIn() && validCode(code)
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && request.resource.data.members[request.auth.uid].status == 'approved';
+      allow update: if signedIn() && validCode(code) && (
+        // 수락된 사람: 수락·거절·내보내기·접속 기록 (주인은 못 바꾸고 못 내보냄)
+        (approved(code)
+          && request.resource.data.owner == resource.data.owner
+          && resource.data.owner in request.resource.data.members)
+        // 처음 온 사람: 내 이름으로 "참여 요청"만 남길 수 있음
+        || (onlyMyEntry()
+          && !(request.auth.uid in resource.data.members)
+          && request.resource.data.members[request.auth.uid].status == 'pending')
+        // 요청한 사람: 내 요청 취소
+        || (onlyMyEntry()
+          && resource.data.members[request.auth.uid].status == 'pending'
+          && !(request.auth.uid in request.resource.data.members))
+        // 복구 코드가 맞으면 스스로 수락
+        || (onlyMyEntry()
+          && request.resource.data.members[request.auth.uid].status == 'approved'
+          && recoveryOk(code))
+      );
+      allow delete: if false;
+
+      // 복구 코드 확인용 문서: 맞는 코드를 적을 때만 만들 수 있음
+      match /_join/{uid} {
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.code
+             == get(/databases/$(database)/documents/spaces/$(code)/_private/recovery).data.code;
+      }
+
+      // 여행 데이터(일정·체크리스트·가계부·기록·복구 코드): 수락된 사람만
+      match /{rest=**} {
+        allow read, write: if validCode(code) && approved(code);
+      }
     }
   }
 }
