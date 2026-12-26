@@ -178,9 +178,14 @@ const WISH=[["w01", {"kind": "todo", "text": "먹기: 본다이 비치에서 폭
 let wishBusy=false;
 const WISH_OFF=['w08']; /* 포기한 항목: 와이너리 투어 */
 async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
+  if(S.ready.items&&!S.items.some(x=>x.id==='g01')){/* 1/6(수) 블루마운틴 투어 후 공원 바비큐 */
+    wishBusy=true;try{await col('items').doc('g01').set({type:'place',d:2,o:20,name:'공원 바비큐 🍖',q:'St Leonards Park North Sydney',t1:'19:00',t2:'20:30',memo:'투어 끝나고 · 세인트 레너즈 파크 무료 전기 바비큐(먼저 온 사람 순) · 숙소에서 걸어서 15분쯤 · 가는 길에 마트에서 고기·소시지·맥주 사기, 바비큐판에 깔 쿠킹호일 챙기기',del:false,at:Date.now()})}catch(e){}wishBusy=false}
+  {const f1=S.items.find(x=>x.id==='f01');if(S.ready.items&&f1&&f1.pv!==5){wishBusy=true;try{await col('items').doc('f01').update({name:'오페라하우스 · 시드니 시내 산책 📸',t1:'14:00',t2:'17:30',memo:'오페라하우스 → 서큘러 키 → 록스 골목 → 보타닉 가든 걸으며 풍경 사진',pv:5})}catch(e){}wishBusy=false}}
+  if(S.ready.items&&!S.items.some(x=>x.id==='f03')){/* 1/5 저녁은 숙소에서 쉬기로 */
+    wishBusy=true;try{await col('items').doc('f03').set({type:'memo',d:1,o:12,memo:'🛏️ 저녁은 숙소에서 먹고 일찍 쉬기 (첫날 피곤)',del:false,at:Date.now()});const f2=S.items.find(x=>x.id==='f02');if(f2&&!f2.del)await col('items').doc('f02').update({del:true,delAt:Date.now()})}catch(e){}wishBusy=false}
   if(S.ready.items){/* 1/5(화) 도착날 */
-    const F=[['f01',{type:'place',d:1,o:10,name:'오페라하우스 구경',q:'Sydney Opera House',t1:'14:00',t2:'16:00',memo:'짐 맡기고 서큘러 키 쪽 산책'}],['f02',{type:'place',d:1,o:11,name:'맥마흔스 포인트에서 사진 📸',q:'McMahons Point Wharf',t1:'19:30',t2:'20:30',memo:'하버브리지+오페라하우스 한 화면 · 숙소(노스 시드니)에서 가까움 · 해 질 무렵 추천'}]];
-    const missF=F.filter(([id])=>!S.items.some(x=>x.id===id));
+    const F=[['f01',{type:'place',d:1,o:10,name:'오페라하우스 · 시드니 시내 산책 📸',q:'Sydney Opera House',t1:'14:00',t2:'17:30',memo:'오페라하우스 → 서큘러 키 → 록스 골목 → 보타닉 가든 걸으며 풍경 사진',pv:5}],['f02',{type:'place',d:1,o:11,name:'맥마흔스 포인트에서 사진 📸',q:'McMahons Point Wharf',t1:'19:30',t2:'20:30',memo:'하버브리지+오페라하우스 한 화면 · 숙소(노스 시드니)에서 가까움 · 해 질 무렵 추천'}]];
+    const missF=F.filter(([id])=>id!=='f02'&&!S.items.some(x=>x.id===id));
     if(missF.length){wishBusy=true;try{for(const[id,d]of missF)await col('items').doc(id).set({...d,del:false,at:Date.now()})}catch(e){}wishBusy=false}}
   if(S.ready.items){/* 1/7(목) 본다이 데이 */
     const B=[['b01',{type:'place',d:3,o:0,name:'본다이 슬로우 러닝 🏃',q:'Bondi Beach',t1:'08:00',t2:'08:50',memo:'아침이라 덜 덥고 한적해요'}],['b02',{type:'place',d:3,o:1,name:'본다이 아이스버그 수영장 사진',q:'Bondi Icebergs Pool',t1:'09:00',t2:'09:30',memo:'바다 옆 수영장 뷰 포인트'}],['b03',{type:'place',d:3,o:2,name:'본다이 → 쿠지 해안 산책로',q:'Bondi to Coogee Coastal Walk',t1:'09:30',t2:'11:30',memo:'약 6km · 힘들면 브론테 비치까지만'}],['b04',{type:'place',d:3,o:3,name:'점심: 본다이 폭립 🍖',q:'Hurricane\'s Grill Bondi Beach',t1:'12:00',t2:'13:15',memo:'위시리스트'}],['b05',{type:'place',d:3,o:4,name:'본다이 비치에서 쉬기·물놀이',q:'Bondi Beach',t1:'13:30',t2:'16:00',memo:'빨강·노랑 깃발 사이에서만 수영 · 시드니 페스티벌 Wave Rider도 여기'}],['b06',{type:'move',d:3,o:5,from:'본다이',to:'왓슨스 베이',mode:'버스 20~30분',t1:'16:30',t2:'17:00',name:'본다이 → 왓슨스 베이',memo:''}],['b07',{type:'place',d:3,o:6,name:'도일스 온 더 비치 피시앤칩스 🐟',q:'Doyles on the Beach Watsons Bay',t1:'17:30',t2:'19:00',memo:'노을 보기'}],['b08',{type:'move',d:3,o:7,from:'왓슨스 베이',to:'서큘러 키',mode:'페리',t1:'19:30',t2:'',name:'왓슨스 베이 → 서큘러 키',memo:'페리에서 야경'}]];
