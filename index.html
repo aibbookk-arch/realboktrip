@@ -498,17 +498,17 @@ document.addEventListener('change',e=>{const r=e.target.dataset?.rate;if(r){cons
 
 /* ---------- 여행 코드(공간) ---------- */
 function renderCode(){
-  return topbar('리얼복트립')+`<div class="hero"><h2>둘만의 여행 공간</h2><p>처음이면 새 공간을 만들고, 받은 링크가 있으면 그 링크로 들어오세요.</p></div>
-  <div class="card"><b>새 여행 공간 만들기</b><p class="mut">새 코드를 만들어요. 만든 뒤 설정 탭에서 링크를 복사해 같이 갈 사람에게 보내 주세요.</p><button class="btn pri" style="width:100%" data-a="code-new">새로 만들기</button></div>
-  <div class="card"><form data-f="code"><label class="f"><span>받은 여행 코드 입력</span><input id="code-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="12자 이상"></label><button class="btn" style="width:100%">들어가기</button></form></div>`;
+  return topbar('리얼복트립')+`<div class="hero"><h2>둘만의 여행 공간</h2><p>초대 링크를 받았다면 <b>새로 만들지 말고</b> 그 링크로 들어오세요.</p></div>
+  <div class="card"><b>초대 링크를 받았어요</b><p class="mut">카톡으로 받은 링크를 눌러서 열거나, 아래에 링크를 붙여 넣으세요.</p><form data-f="code"><label class="f"><span>초대 링크 또는 여행 코드</span><input id="code-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…#join-…"></label><button class="btn pri" style="width:100%">초대받은 공간으로 들어가기</button></form></div>
+  <div class="card"><b>처음 만드는 사람이에요</b><p class="mut">새 여행 공간을 만들어요. 만든 뒤 설정 탭에서 초대 링크를 복사해 같이 갈 사람에게 보내 주세요.</p><button class="btn" style="width:100%" data-a="code-new">새 공간 만들기</button></div>`;
 }
 const okCode=c=>/^[a-z0-9]{12,40}$/.test(c);
 function setCode(c){CODE=c;try{localStorage.setItem('rbtCode',c)}catch(e){}}
 function shareLink(){return location.origin+location.pathname+'#join-'+CODE}
 function newCode(){const ch='abcdefghjkmnpqrstuvwxyz23456789',a=crypto.getRandomValues(new Uint8Array(16));return [...a].map(x=>ch[x%ch.length]).join('')}
-A['code-new']=()=>{setCode(newCode());start()};
+A['code-new']=()=>ask('새 여행 공간을 만들까요? 초대 링크를 받았다면 새로 만들지 말고 그 링크로 들어와야 같이 쓸 수 있어요.',()=>{setCode(newCode());start()});
 A.share=async()=>{try{await navigator.clipboard.writeText(shareLink());toast('링크를 복사했어요. 카톡으로 보내 주세요')}catch(e){$('#share-link')?.select();toast('링크를 길게 눌러 복사해 주세요')}};
-A.leave=()=>ask('이 기기에서 여행 공간을 나갈까요? 데이터는 지워지지 않고, 링크로 다시 들어올 수 있어요. 나가기 전에 설정의 링크를 꼭 복사해 두세요.',()=>{try{localStorage.removeItem('rbtCode')}catch(e){}location.hash='';location.reload()});
+A.leave=()=>ask('이 기기에서 여행 공간을 나갈까요? 데이터는 지워지지 않아요. 다른 사람의 초대 링크로 들어가려면 먼저 나가야 해요.',()=>{try{localStorage.removeItem('rbtCode')}catch(e){}location.hash='';location.reload()});
 A.sample=async()=>{
   const id=nid();if(!await W(()=>tdoc(id).set({...SAMPLE.trip,rates:{},del:false,at:Date.now()})))return;
   const base=`trips/${id}/`;
