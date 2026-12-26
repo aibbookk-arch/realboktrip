@@ -176,10 +176,10 @@ const WISH=[["w01", {"kind": "todo", "text": "먹기: 본다이 비치에서 폭
 let wishBusy=false;
 const WISH_OFF=['w08']; /* 포기한 항목: 와이너리 투어 */
 async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
-  if(S.ready.items){/* 1/8(금) 셀프 웨딩스냅 날 */
-    const add=[['r01',{type:'place',d:4,o:0,name:'더 록스 마켓 (파머스마켓)',q:'The Rocks Markets Sydney',t1:'10:00',t2:'11:30',memo:'금요일은 10~15시 · 규모 작음 · 구경하고 간단히 먹기, 꽃 사기'}],['r02',{type:'place',d:4,o:1,name:'옵저버토리 힐 셀프 웨딩스냅 💍',q:'Observatory Hill Sydney',t1:'12:00',t2:'13:30',memo:'하버브리지 배경 · 더 록스 마켓에서 걸어서 5분'}],['r03',{type:'place',d:4,o:2,name:'시드니 대학교 아치 스냅',q:'The Quadrangle University of Sydney',t1:'15:00',t2:'16:30',memo:'쿼드랭글 아치 · 셀프 웨딩스냅 이어서'}],['r04',{type:'place',d:4,o:3,name:'시드니 페스티벌 (The Yard · 바랑가루)',q:'Barangaroo Reserve Sydney',t1:'18:00',t2:'',memo:'무료 야외 축제 공간 · 공연은 공식 사이트에서 날짜 확인'}]];
-    const need=add.filter(([id,d])=>{const x=S.items.find(i=>i.id===id);return !x||(x.pv!==2&&!x.del)});
-    if(need.length){wishBusy=true;try{for(const[id,d]of need){const x=S.items.find(i=>i.id===id);if(x)await col('items').doc(id).update({d:d.d,o:d.o,t1:d.t1,t2:d.t2,memo:d.memo,pv:2});else await col('items').doc(id).set({...d,pv:2,del:false,at:Date.now()})}
+  if(S.ready.items){/* 1/9(토) 셀프 웨딩스냅 날 */
+    const add=[['r01',{type:'place',d:5,o:0,name:'더 록스 마켓 (파머스마켓)',q:'The Rocks Markets Sydney',t1:'10:00',t2:'11:30',memo:'토요일 10~17시 · 구경하고 간단히 먹기, 꽃 사기'}],['r02',{type:'place',d:5,o:1,name:'옵저버토리 힐 셀프 웨딩스냅 💍',q:'Observatory Hill Sydney',t1:'12:00',t2:'13:30',memo:'하버브리지 배경 · 더 록스 마켓에서 걸어서 5분'}],['r03',{type:'place',d:5,o:2,name:'시드니 대학교 아치 스냅',q:'The Quadrangle University of Sydney',t1:'15:00',t2:'16:30',memo:'쿼드랭글 아치 · 셀프 웨딩스냅 이어서'}],['r04',{type:'place',d:5,o:3,name:'시드니 페스티벌 (The Yard · 바랑가루)',q:'Barangaroo Reserve Sydney',t1:'18:00',t2:'',memo:'무료 야외 축제 공간 · 공연은 공식 사이트에서 날짜 확인'}]];
+    const need=add.filter(([id,d])=>{const x=S.items.find(i=>i.id===id);return !x||(x.pv!==3&&!x.del)});
+    if(need.length){wishBusy=true;try{for(const[id,d]of need){const x=S.items.find(i=>i.id===id);if(x)await col('items').doc(id).update({d:d.d,o:d.o,t1:d.t1,t2:d.t2,memo:d.memo,pv:3});else await col('items').doc(id).set({...d,pv:3,del:false,at:Date.now()})}
       for(const x of S.items)if(!x.del&&!/^r0/.test(x.id)&&/옵저버토리|Observatory|시드니 대학교|University of Sydney/i.test((x.name||'')+(x.q||'')))await col('items').doc(x.id).update({del:true,delAt:Date.now()})}catch(e){}wishBusy=false}}for(const id of WISH_OFF){const c=S.checks.find(x=>x.id===id);if(c&&!c.del&&!c.offDone){wishBusy=true;try{await col('checks').doc(id).update({del:true,delAt:Date.now(),offDone:true})}catch(e){}wishBusy=false}}const miss=WISH.filter(([id])=>!WISH_OFF.includes(id)&&!S.checks.some(c=>c.id===id));if(!miss.length)return;wishBusy=true;for(const[id,d]of miss){try{await col('checks').doc(id).set({...d,at:Date.now()+d.at})}catch(e){break}}wishBusy=false}
 function watchTrips(){
   let timer=setTimeout(()=>{if(!S.tripsReady){sync('연결 지연',true);render()}},10000);
@@ -303,7 +303,7 @@ function tabPlan(){
   if(S.day>=n)S.day=n-1;
   let h=gListsCard()+`<div class="days" id="days">${Array.from({length:n},(_,i)=>`<button class="${i===S.day?'on':''}" data-a="day" data-v="${i}">Day ${i+1}</button>`).join('')}</div>`;
   const ds=addD(t.start,S.day),ents=dayEntries(S.day);
-  h+=`<div class="dayhead"><b>Day ${S.day+1}</b><span class="mut">${fmt(ds)}</span></div>`;
+  h+=`<div class="dayhead"><b>Day ${S.day+1}</b><span class="mut">${fmt(ds)}</span><button class="btn sm" style="margin-left:auto" data-a="day-move">날짜 옮기기</button></div>`;
   if(!S.ready.items&&!ents.length)return h+`<div class="empty">불러오는 중…</div>`;
   const isToday=ds===today();
   if(isToday)h+=nowCard(ents);
@@ -692,6 +692,21 @@ A['glist-add']=()=>modal(`<h3>구글맵 목록 추가</h3><p class="mut">구글�
   s.querySelector('#gl-url').oninput=e=>{const r=parseShare(e.target.value);if(r&&r.name&&!s.querySelector('#gl-name').value)s.querySelector('#gl-name').value=r.name.slice(0,40)};
   s.querySelector('[data-ok]').onclick=async()=>{const r=parseShare(s.querySelector('#gl-url').value);if(!r)return toast('링크가 없어요. 구글맵에서 공유 → 복사한 걸 붙여 넣어 주세요');const name=(s.querySelector('#gl-name').value||'').trim()||'구글맵 목록';const L=[...(S.trip?.lists||[]),{name,url:r.url,by:myName||'',at:Date.now()}];close();if(await W(()=>tdoc().update({lists:L})))toast('목록을 추가했어요')}});
 A['glist-del']=el=>{const L=[...(S.trip?.lists||[])],i=+el.dataset.v,x=L[i];if(!x)return;ask(`'${x.name}' 목록 링크를 지울까요? 구글맵의 목록 자체는 그대로예요.`,async()=>{L.splice(i,1);await W(()=>tdoc().update({lists:L}))})};
+A['day-move']=()=>{const t=S.trip,n=days(t),from=S.day,cnt=live(S.items).filter(i=>i.type!=='stay'&&i.d===from).length;
+  if(!cnt)return toast('이 날은 옮길 일정이 없어요');
+  const opts=Array.from({length:n},(_,i)=>i).filter(i=>i!==from).map(i=>`<option value="${i}">Day ${i+1} · ${fmt(addD(t.start,i))} (${live(S.items).filter(x=>x.type!=='stay'&&x.d===i).length}개)</option>`).join('');
+  modal(`<h3>Day ${from+1} (${fmt(addD(t.start,from))}) 일정 ${cnt}개 옮기기</h3><label class="f"><span>어느 날로?</span><select id="mv-to">${opts}</select></label>
+  <div class="seg" id="mv-mode"><button class="on" data-v="swap">두 날 맞바꾸기</button><button data-v="add">그 날 뒤에 붙이기</button></div>
+  <p class="mut" id="mv-help">두 날의 일정이 서로 자리를 바꿔요. 숙소는 날짜(체크인·체크아웃) 기준이라 그대로예요.</p>
+  <div class="row"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>옮기기</button></div>`,s=>{let mode='swap';
+    s.querySelectorAll('#mv-mode button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;s.querySelectorAll('#mv-mode button').forEach(x=>x.classList.toggle('on',x===b));s.querySelector('#mv-help').textContent=mode==='swap'?'두 날의 일정이 서로 자리를 바꿔요. 숙소는 날짜(체크인·체크아웃) 기준이라 그대로예요.':'이 날 일정이 고른 날 일정 뒤에 붙고, 이 날은 비어요.'});
+    s.querySelector('[data-x]').onclick=close;
+    s.querySelector('[data-ok]').onclick=async()=>{const to=+s.querySelector('#mv-to').value;close();
+      const A1=live(S.items).filter(i=>i.type!=='stay'&&i.d===from).sort((a,b)=>(a.o??0)-(b.o??0)),B1=live(S.items).filter(i=>i.type!=='stay'&&i.d===to).sort((a,b)=>(a.o??0)-(b.o??0));
+      const base=mode==='add'?B1.length:0;
+      for(let k=0;k<A1.length;k++)if(!await W(()=>col('items').doc(A1[k].id).update({d:to,o:base+k})))return;
+      if(mode==='swap')for(let k=0;k<B1.length;k++)if(!await W(()=>col('items').doc(B1[k].id).update({d:from,o:k})))return;
+      S.day=to;render();toast(mode==='swap'?`Day ${from+1} ↔ Day ${to+1} 바꿨어요`:`Day ${to+1}로 옮겼어요`)}})};
 A.reload=()=>location.reload();
 document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f||!f.startsWith('gate-'))return;e.preventDefault();
   if(f==='gate-rec'){const c=($('#gate-rec').value||'').trim().toUpperCase();if(!/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(c))return toast('복구 코드를 확인해 주세요');const code=c.includes('-')?c:c.slice(0,4)+'-'+c.slice(4);const nm=($('#gate-name')?.value||'').trim()||myName;if(!nm)return toast('위에 내 이름을 먼저 적어 주세요');saveName(nm);
