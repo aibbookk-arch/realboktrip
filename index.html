@@ -180,6 +180,7 @@ function watchTrips(){
     render();
   },e=>{clearTimeout(timer);sync('다시 연결 중',true);render();setTimeout(watchTrips,4000)});
 }
+let retryT=0,spaceFails=0;
 function openTrip(id){
   if(S.tid===id&&(S.unsub.length||!S.db))return;
   if(S.tid===id&&!id)return;
@@ -189,7 +190,7 @@ function openTrip(id){
   if(S.trip){const n=diff(S.trip.start,today());S.day=n>=0&&n<days(S.trip)?n:0}else S.day=0;
   if(!S.db){render();return}
   for(const n of['items','checks','costs','logs']){
-    S.unsub.push(col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));S.ready[n]=!s.metadata.fromCache;if(n==='checks'&&S.ready.checks)addWish();render()},e=>{toast(errMsg(e));render()}));
+    S.unsub.push(col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));S.ready[n]=!s.metadata.fromCache;if(n==='checks'&&S.ready.checks)addWish();render()},e=>{sync('다시 연결 중',true);render();const t=S.tid;clearTimeout(retryT);retryT=setTimeout(()=>{if(S.tid===t){S.unsub.forEach(f=>f());S.unsub=[];S.tid=null;openTrip(t)}},4000)}));
   }
   render();
 }
@@ -582,7 +583,7 @@ function watchSpace(){
       if(myName&&!claimed)claimSpace();
       return;
     }
-    SPACE=s.data();
+    SPACE=s.data();spaceFails=0;
     const m=SPACE.members?.[ME],was=S.gate;
     if(m?.status==='approved'){
       S.gate='ok';
@@ -593,7 +594,7 @@ function watchSpace(){
       S.gate=m?.status==='pending'?'pending':'request';
     }
     render();
-  },e=>{S.initErr=fsErr(e);S.gate='error';render()});
+  },e=>{spaceFails++;if(spaceFails>=3){S.initErr=fsErr(e);S.gate='error';render()}setTimeout(watchSpace,4000)});
 }
 async function claimSpace(){
   if(claimed)return;claimed=true;
