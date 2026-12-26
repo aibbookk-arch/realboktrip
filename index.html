@@ -178,7 +178,7 @@ function watchTrips(){
     if(!s.metadata.fromCache){S.tripsReady=true;clearTimeout(timer);sync('동기화됨')}else sync('저장된 사본',true);
     if(S.tid){S.trip=S.trips.find(t=>t.id===S.tid)||null}
     render();
-  },e=>{clearTimeout(timer);sync('연결 안 됨',true);toast(errMsg(e));render()});
+  },e=>{clearTimeout(timer);sync('다시 연결 중',true);render();setTimeout(watchTrips,4000)});
 }
 function openTrip(id){
   if(S.tid===id&&(S.unsub.length||!S.db))return;
