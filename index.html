@@ -22,7 +22,7 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .tm{display:block;font-weight:800;font-size:15px;color:var(--pri,#4f6ef7);margin-bottom:2px;letter-spacing:.02em}
 .card.now{border:2px solid var(--pri);}
-.grip{font-size:24px;line-height:1;padding:14px 12px;margin-right:4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--mut)}.ent.dragging{opacity:.85;transform:scale(1.02);z-index:5}.ent.dragging .body{box-shadow:0 8px 24px rgba(0,0,0,.25)}.ent.roing{display:flex;align-items:center}.ent.roing .body{flex:1}
+.grip{font-size:24px;line-height:1;padding:14px 12px;margin-right:4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--mut)}.ent.dragging{opacity:.9;z-index:5;position:relative}.ent.drop-before{box-shadow:0 -4px 0 var(--pri)}.ent.drop-after{box-shadow:0 4px 0 var(--pri)}.ent.dragging .body{box-shadow:0 8px 24px rgba(0,0,0,.25)}.ent.roing{display:flex;align-items:center}.ent.roing .body{flex:1}
 </style>
 </head>
 <body>
@@ -718,16 +718,19 @@ A['day-move']=()=>{const t=S.trip,n=days(t),from=S.day,cnt=live(S.items).filter(
 A.reorder=()=>{S.reorder=!S.reorder;render()};
 async function saveOrder(ids){for(let k=0;k<ids.length;k++){const x=S.items.find(i=>i.id===ids[k]);if(x&&(x.o??-1)!==k&&!await W(()=>col('items').doc(ids[k]).update({o:k})))return}}
 A['ro-time']=async()=>{const L=dayEntries(S.day).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids);toast('시간 순서로 정렬했어요')};
-/* 끌어서 순서 바꾸기 (손가락·마우스 모두) */
-document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g)return;const li=g.closest('li.ent');if(!li)return;e.preventDefault();
-  drag={li,ul:li.parentElement,y0:e.clientY,id:li.dataset.id};li.classList.add('dragging');try{g.setPointerCapture(e.pointerId)}catch(_){}});
-document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const{li,ul}=drag;
-  const sibs=[...ul.querySelectorAll('li.ent')].filter(x=>x!==li);let before=null;
-  for(const x of sibs){const r=x.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=x;break}}
-  if(before)ul.insertBefore(li,before);else{const last=sibs[sibs.length-1];if(last)last.after(li)}
-  ul.querySelectorAll('li.gap').forEach(g=>g.style.display='none')},{passive:false});
-const endDrag=async()=>{if(!drag)return;window.__rp=0;const{li,ul}=drag;drag=null;li.classList.remove('dragging');const ids=[...ul.querySelectorAll('li.ent')].map(x=>x.dataset.id).filter(Boolean);await saveOrder(ids);render()};
-document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
+/* 끌어서 순서 바꾸기 (손가락·마우스 모두) — 끄는 동안 DOM은 그대로 두고 위치만 이동(아이폰 터치 끊김 방지) */
+function dragStart(li,y){const ul=li.parentElement,items=[...ul.querySelectorAll('li.ent')];drag={li,ul,y0:y,items,from:items.indexOf(li),to:items.indexOf(li),id:li.dataset.id};li.classList.add('dragging');ul.querySelectorAll('li.gap').forEach(g=>g.style.visibility='hidden')}
+function dragMove(y){if(!drag)return;const{li,items}=drag;li.style.transform=`translateY(${y-drag.y0}px)`;
+  let to=0;for(let k=0;k<items.length;k++){if(items[k]===li)continue;const r=items[k].getBoundingClientRect();if(y>r.top+r.height/2)to++}
+  drag.to=to;const others=items.filter(x=>x!==li);others.forEach(x=>x.classList.remove('drop-before','drop-after'));
+  if(to<others.length)others[to].classList.add('drop-before');else if(others.length)others[others.length-1].classList.add('drop-after')}
+async function dragEnd(){if(!drag)return;const{li,items,to}=drag;drag=null;window.__rp=0;li.style.transform='';li.classList.remove('dragging');items.forEach(x=>x.classList.remove('drop-before','drop-after'));
+  const ids=items.filter(x=>x!==li).map(x=>x.dataset.id);ids.splice(to,0,li.dataset.id);await saveOrder(ids.filter(Boolean));render()}
+document.addEventListener('touchstart',e=>{const g=e.target.closest('.grip');if(!g)return;const li=g.closest('li.ent');if(!li)return;e.preventDefault();dragStart(li,e.touches[0].clientY)},{passive:false});
+document.addEventListener('touchmove',e=>{if(!drag)return;e.preventDefault();dragMove(e.touches[0].clientY)},{passive:false});
+document.addEventListener('touchend',()=>dragEnd());document.addEventListener('touchcancel',()=>dragEnd());
+document.addEventListener('mousedown',e=>{const g=e.target.closest('.grip');if(!g)return;const li=g.closest('li.ent');if(!li)return;e.preventDefault();dragStart(li,e.clientY)});
+document.addEventListener('mousemove',e=>{if(drag)dragMove(e.clientY)});document.addEventListener('mouseup',()=>dragEnd());
 A.reload=()=>location.reload();
 document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f||!f.startsWith('gate-'))return;e.preventDefault();
   if(f==='gate-rec'){const c=($('#gate-rec').value||'').trim().toUpperCase();if(!/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(c))return toast('복구 코드를 확인해 주세요');const code=c.includes('-')?c:c.slice(0,4)+'-'+c.slice(4);const nm=($('#gate-name')?.value||'').trim()||myName;if(!nm)return toast('위에 내 이름을 먼저 적어 주세요');saveName(nm);
