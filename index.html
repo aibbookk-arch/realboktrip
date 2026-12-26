@@ -208,7 +208,14 @@ const live=a=>a.filter(x=>!x.del);
 const names=()=>S.trip?.names||['나','남자친구'];
 const idx=s=>diff(S.trip.start,s);
 function dday(t){const n=diff(today(),t.start);if(n>0)return'D-'+n;if(n===0)return'D-DAY';if(diff(today(),t.end)>=0)return'여행 중';return''}
+const isUrl=v=>/^https?:\/\//i.test(v||'');
 const gq=it=>it.q||it.name||'';
+/* 길찾기용: 공유 링크로 넣은 장소는 이름으로 */
+const rq=it=>isUrl(it.q)?(it.name||''):gq(it);
+const gopen=it=>isUrl(it.q)?it.q:gmap(gq(it));
+/* 구글맵 '공유'로 복사한 글에서 링크와 장소 이름 뽑기 */
+function parseShare(t){t=(t||'').trim();const m=t.match(/https?:\/\/\S+/i);if(!m)return null;const url=m[0];let name=t.replace(url,'').replace(/[\n\r]+/g,' ').trim();if(!name){const p=url.match(/\/place\/([^/@?]+)/);if(p)try{name=decodeURIComponent(p[1].replace(/\+/g,' '))}catch(e){}}return{url,name}}
+async function shareOut(title,url){try{if(navigator.share){await navigator.share({title,text:title,url});return}}catch(e){if(e?.name==='AbortError')return}try{await navigator.clipboard.writeText(title+' '+url);toast('링크를 복사했어요. 카톡에 붙여 넣으세요')}catch(e){modal(`<h3>공유 링크</h3><textarea style="width:100%;min-height:90px" readonly>${esc(title+' '+url)}</textarea><button class="btn" data-x>닫기</button>`,s=>s.querySelector('[data-x]').onclick=close)}}
 const gmap=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
 const gdir=(a,b)=>`https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a)}&destination=${encodeURIComponent(b)}`;
 const mappable=it=>(it.type==='place'||it.type==='stay')&&gq(it);
@@ -278,7 +285,7 @@ function tabPlan(){
   h+=`<ul class="tl">`;
   for(const e of ents){
     const it=e.it,[lb,cl]=TY[it.type]||TY.memo;
-    if(mappable(it)){if(prev&&gq(prev)!==gq(it))h+=`<li class="gap"><a href="${gdir(gq(prev),gq(it))}" target="_blank" rel="noopener">길찾기 ›</a></li>`;prev=it}
+    if(mappable(it)){if(prev&&rq(prev)!==rq(it))h+=`<li class="gap"><a href="${gdir(rq(prev),rq(it))}" target="_blank" rel="noopener">길찾기 ›</a></li>`;prev=it}
     let ttl=it.name,ln=[];
     if(it.type==='flight'){ttl=`${it.from||''} ${it.dep||''} → ${it.to||''} ${it.arr||''}${it.nx?' (+1)':''}`;ln.push([it.air,it.fno].filter(Boolean).join(' · '))}
     if(it.type==='move'){ttl=`${it.from||'?'} → ${it.to||'?'}`;ln.push(it.mode||'이동 수단 미정')}
@@ -292,9 +299,9 @@ function tabPlan(){
   if(!ents.length)h+=`<div class="empty">아직 일정이 없어요.</div>`;
   const outs=live(S.items).filter(i=>i.type!=='stay'&&(i.d<0||i.d>=n));
   if(outs.length)h+=`<div class="card"><b>여행 기간 밖 일정 ${outs.length}개</b><p class="mut">여행 날짜를 바꿔서 기간 밖으로 나간 일정이에요. 눌러서 날짜를 다시 골라 주세요.</p>${outs.map(i=>`<div class="li"><button class="tx btn sm" style="text-align:left" data-a="item" data-id="${esc(i.id)}">${esc(i.type==='memo'?i.memo:i.name)}</button></div>`).join('')}</div>`;
-  const qs=ents.map(e=>e.it).filter(mappable).map(gq).filter((q,i,a)=>q!==a[i-1]);
+  const qs=ents.map(e=>e.it).filter(mappable).map(rq).filter((q,i,a)=>q&&q!==a[i-1]);
   h+=`<div class="dayact"><button class="btn" data-a="add" data-v="memo">메모 추가</button><button class="btn pri" data-a="add" data-v="place">장소 추가</button></div>`;
-  if(qs.length>1)h+=`<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="https://www.google.com/maps/dir/${qs.map(encodeURIComponent).join('/')}" target="_blank" rel="noopener">이 날 동선 구글맵으로 보기 ›</a>`;
+  if(qs.length>1){const ru='https://www.google.com/maps/dir/'+qs.map(encodeURIComponent).join('/');S.dayRoute=ru;h+=`<div class="row"><a class="btn" style="flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none" href="${ru}" target="_blank" rel="noopener">이 날 동선 구글맵 ›</a><button class="btn" data-a="share-day">동선 공유</button></div>`}
   h+=`<button class="fab" data-a="add" data-v="place" aria-label="일정 추가">+</button>`;
   return h;
 }
@@ -398,7 +405,7 @@ function itemForm(it,type){
   const body=ty=>{
     if(ty==='memo')return dayOpt+`<label class="f"><span>메모</span><textarea id="if-memo" required maxlength="1000">${esc(cur.memo||'')}</textarea></label>`;
     let h='';
-    if(ty==='place'||ty==='stay')h+=F('if-name',ty==='stay'?'숙소 이름':'장소 이름','required maxlength="100"',cur.name)+F('if-q','구글맵 검색어 (주소나 영어 이름, 비우면 이름으로 검색)','maxlength="200"',cur.q);
+    if(ty==='place'||ty==='stay')h+=F('if-name',ty==='stay'?'숙소 이름':'장소 이름','required maxlength="100"',cur.name)+F('if-q','구글맵 검색어 또는 구글맵 공유 링크 (구글맵 앱 → 공유 → 복사 후 붙여넣기)','maxlength="600"',cur.q);
     if(ty==='stay')h+=`<div class="two">${F('if-ci','체크인','type="date" required',cur.ci||addD(t.start,S.day))}${F('if-co','체크아웃','type="date" required',cur.co||addD(t.start,S.day+1))}</div>`;
     else h+=dayOpt;
     if(ty==='flight')h+=`<div class="two">${F('if-air','항공사','maxlength="40"',cur.air)}${F('if-fno','편명','maxlength="20"',cur.fno)}${F('if-from','출발 (공항)','maxlength="40" required',cur.from)}${F('if-to','도착 (공항)','maxlength="40" required',cur.to)}${F('if-dep','출발 시각','type="time"',cur.dep)}${F('if-arr','도착 시각','type="time"',cur.arr)}</div><label class="chk"><input type="checkbox" id="if-nx" ${cur.nx?'checked':''}> 다음 날 도착 (+1)</label>`;
@@ -438,8 +445,9 @@ function itemView(it){
   if(it.t1||it.t2)rows.push(['시간',[it.t1,it.t2].filter(Boolean).join(' – ')]);
   if(it.memo&&it.type!=='memo')rows.push(['메모',it.memo]);
   modal(`<span class="tag" style="background:${cl}">${lb}</span><h3 style="margin-top:8px">${esc(it.type==='memo'?it.memo:it.name)}</h3>${rows.map(([k,v])=>`<div class="li"><span class="mut" style="width:5em">${k}</span><span class="tx" style="white-space:pre-wrap">${esc(v)}</span></div>`).join('')}
-  <div class="row" style="margin-top:12px">${mappable(it)?`<a class="btn pri" style="display:flex;align-items:center;text-decoration:none" href="${gmap(gq(it))}" target="_blank" rel="noopener">구글맵에서 열기</a>`:''}<button class="btn" data-e>수정</button>${it.type!=='stay'&&i>0?`<button class="btn" data-up aria-label="위로">↑</button>`:''}${it.type!=='stay'&&i>=0&&i<same.length-1?`<button class="btn" data-dn aria-label="아래로">↓</button>`:''}<button class="btn del" data-d>삭제</button></div>`,s=>{
+  <div class="row" style="margin-top:12px">${mappable(it)?`<a class="btn pri" style="display:flex;align-items:center;text-decoration:none" href="${gopen(it)}" target="_blank" rel="noopener">구글맵에서 열기</a><button class="btn" data-sh>공유</button>`:''}<button class="btn" data-e>수정</button>${it.type!=='stay'&&i>0?`<button class="btn" data-up aria-label="위로">↑</button>`:''}${it.type!=='stay'&&i>=0&&i<same.length-1?`<button class="btn" data-dn aria-label="아래로">↓</button>`:''}<button class="btn del" data-d>삭제</button></div>`,s=>{
     s.querySelector('[data-e]').onclick=()=>itemForm(it);
+    s.querySelector('[data-sh]')&&(s.querySelector('[data-sh]').onclick=()=>shareOut(it.name||'장소',gopen(it)));
     s.querySelector('[data-d]').onclick=()=>{close();softDel('items',it.id,'일정')};
     const swap=async j=>{close();const arr=same.slice();[arr[i],arr[j]]=[arr[j],arr[i]];for(let k=0;k<arr.length;k++)if(arr[k].o!==k&&!await W(()=>col('items').doc(arr[k].id).update({o:k})))return};
     s.querySelector('[data-up]')&&(s.querySelector('[data-up]').onclick=()=>swap(i-1));
@@ -481,6 +489,7 @@ const A={
   item:el=>{const it=S.items.find(x=>x.id===el.dataset.id);if(it)itemView(it)},
   chk:el=>{const c=S.checks.find(x=>x.id===el.dataset.id);if(c)W(()=>col('checks').doc(c.id).update({done:!c.done,at:Date.now()}))},
   who:el=>{const c=S.checks.find(x=>x.id===el.dataset.id);if(c)W(()=>col('checks').doc(c.id).update({who:((c.who??2)+1)%3}))},
+  'share-day':()=>{if(S.dayRoute)shareOut(`${S.trip?.title||'여행'} ${S.day+1}일차 동선`,S.dayRoute)},
   'chk-del':el=>softDel('checks',el.dataset.id,'항목'),
   'pack-default':async()=>{for(const[c,t]of PACK)if(!await W(()=>col('checks').doc(nid()).set({kind:'pack',cat:c,text:t,who:2,done:false,del:false,at:Date.now()})))return;toast('기본 준비물을 넣었어요')},
   'pack-copy':async()=>{const id=$('#copy-from').value;try{const s=await S.db.collection(`trips/${id}/checks`).get();const a=s.docs.map(d=>d.data()).filter(x=>x.kind==='pack'&&!x.del);if(!a.length)return toast('그 여행에는 준비물이 없어요');for(const x of a)if(!await W(()=>col('checks').doc(nid()).set({kind:'pack',cat:x.cat||'기타',text:x.text,who:x.who??2,done:false,del:false,at:Date.now()})))return;toast(`준비물 ${a.length}개를 가져왔어요`)}catch(e){toast(errMsg(e))}},
@@ -677,6 +686,7 @@ function renderLogin(){
 /* 이름 → 내부용 로그인 주소 (실제 메일은 안 보냄) */
 const nameMail=n=>'u'+Array.from(new TextEncoder().encode(n.trim().toLowerCase())).map(b=>b.toString(16).padStart(2,'0')).join('')+'@realboktrip.app';
 A['auth-toggle']=()=>{S.signup=!S.signup;render()};
+document.addEventListener('input',e=>{if(e.target.id!=='if-q')return;const r=parseShare(e.target.value);if(!r||r.url===e.target.value.trim())return;e.target.value=r.url;const n=document.getElementById('if-name');if(n&&!n.value.trim()&&r.name)n.value=r.name.slice(0,100);toast('구글맵 링크를 넣었어요')});
 document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(f!=='auth-in'&&f!=='auth-up')return;e.preventDefault();
   const n=($('#au-name').value||'').trim().replace(/\s+/g,''),pw=$('#au-pw').value||'';
   if(!n)return toast('이름을 적어 주세요');if(pw.length<6)return toast('비밀번호는 6자 이상이에요');
