@@ -118,9 +118,10 @@ button{cursor:pointer}
 </style>
 
 <script type="module">
-import { firebaseConfig } from './config.js';
+import * as CFG from './config.js';
+const firebaseConfig=CFG.firebaseConfig, DEFAULT_SPACE=CFG.defaultSpace||'';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, linkWithPopup, signInWithCredential, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, deleteField, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 {
 const $=s=>document.querySelector(s);
@@ -633,7 +634,7 @@ function membersCard(){
   <p class="mut" style="margin-top:12px">아래 링크를 보내면, 받은 사람이 이름을 적고 참여를 요청해요. 내가 <b>수락</b>해야 일정을 볼 수 있어요.</p>
   <input readonly id="share-link" value="${esc(shareLink())}" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:14px">
   <div class="row" style="margin-top:8px"><button class="btn pri" data-a="share">초대 링크 복사</button><button class="btn" data-a="leave">다른 공간으로</button></div>
-  ${S.user?.isAnonymous?`<div class="settle" style="margin-top:12px">이 기기는 아직 로그인 전이에요. <b>Google 계정 연결</b>을 하면 다른 브라우저·휴대폰에서도 로그인만 하면 바로 이어져요.<br><button class="btn pri sm" style="margin-top:8px" data-a="link-google">Google 계정 연결</button></div>`:`<p class="mut" style="margin-top:12px">${esc(S.user?.email||'')} 로 로그인됨 · <button class="btn sm" data-a="logout">로그아웃</button></p>`}
+  <p class="mut" style="margin-top:12px">${esc(S.user?.displayName||myName||'')} 로 로그인됨 · <button class="btn sm" data-a="logout">로그아웃</button></p>
   <div class="li" style="margin-top:12px;border-top:1px solid var(--line)"><span class="tx"><b>복구 코드</b><br><span class="mut">휴대폰을 바꾸거나 기록이 지워졌을 때 수락 없이 다시 들어오는 코드예요. 캡처해 두세요.</span></span><b style="font-size:18px;letter-spacing:.05em">${esc(S.recovery||'…')}</b></div></div>`;
 }
 A['mem-open']=()=>modal(`<h3>함께 쓰는 사람</h3>${membersHTML()}<p class="mut" style="margin-top:12px">초대 링크를 복사해서 카톡으로 보내면, 받은 사람이 참여를 요청하고 내가 수락하면 같이 쓸 수 있어요.</p><div class="row"><button class="btn pri" data-sh>초대 링크 복사</button><button class="btn" data-x>닫기</button></div>`,s=>{s.querySelector('[data-x]').onclick=close;s.querySelector('[data-sh]').onclick=()=>A.share()});
@@ -656,24 +657,34 @@ function inApp(){return /KAKAOTALK|Instagram|FBAN|FBAV|NAVER|Line\//i.test(navig
 function renderLogin(){
   const head=topbar('리얼복트립');
   if(S.gate==='auth')return head+`<div class="empty">${S.initErr?esc(S.initErr):'로그인 확인 중…'}</div>`;
-  const kakao=inApp();
-  return head+`<div class="hero"><h2>로그인하고<br>같이 써요</h2><p>한 번 로그인하면 어느 브라우저·휴대폰에서도 내 여행이 바로 이어져요.</p></div>
-  <div class="card">${kakao?`<p style="color:var(--hot);font-weight:700">카톡·인스타 안에서는 Google 로그인이 막혀 있어요.</p><p class="mut">오른쪽 아래(또는 위) 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러 사파리·크롬에서 열어 주세요.</p>`:''}
-  <button class="btn pri" style="width:100%;margin-top:6px" data-a="login">Google로 로그인</button>
-  <p class="mut" style="margin-top:10px">로그인한 Google 이름이 함께 쓰는 사람 목록에 보여요. 비밀번호는 Google 화면에서만 입력해요.</p></div>`;
+  const su=S.signup;
+  return head+`<div class="hero"><h2>${su?'처음 오셨어요':'로그인'}</h2><p>${su?'쓸 이름과 비밀번호를 정해 주세요. 다음부터는 어느 휴대폰에서든 이 이름·비밀번호로 들어와요.':'이름과 비밀번호를 넣어 주세요.'}</p></div>
+  <div class="card"><form data-f="auth-${su?'up':'in'}">
+  <label class="f"><span>이름</span><input id="au-name" maxlength="12" required autocomplete="username" value="${esc(myName)}" placeholder="예: 복경"></label>
+  <label class="f"><span>비밀번호 (6자 이상)</span><input id="au-pw" type="password" minlength="6" required autocomplete="${su?'new-password':'current-password'}"></label>
+  ${su?`<label class="f"><span>비밀번호 한 번 더</span><input id="au-pw2" type="password" minlength="6" required autocomplete="new-password"></label>`:''}
+  <button class="btn pri" style="width:100%;margin-top:6px">${su?'계정 만들고 시작':'로그인'}</button></form>
+  <button class="btn" style="width:100%;margin-top:10px" data-a="auth-toggle">${su?'이미 계정이 있어요 → 로그인':'처음이에요 → 계정 만들기'}</button>
+  <p class="mut" style="margin-top:10px">이름은 띄어쓰기 없이 매번 똑같이 적어 주세요.</p></div>`;
 }
-const gprov=()=>{const p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return p};
-A.login=async()=>{try{await signInWithPopup(AUTH,gprov())}catch(e){
-  if(e?.code==='auth/popup-blocked'||e?.code==='auth/operation-not-supported-in-this-environment'){try{await signInWithRedirect(AUTH,gprov())}catch(e2){toast(authMsg(e2))}}
-  else if(e?.code!=='auth/popup-closed-by-user'&&e?.code!=='auth/cancelled-popup-request')toast(authMsg(e))}};
-A['link-google']=async()=>{if(inApp())return toast('사파리·크롬에서 열어야 Google 연결이 돼요');try{const r=await linkWithPopup(AUTH.currentUser,gprov());if(r.user.displayName)saveName(r.user.displayName);toast('Google 계정을 연결했어요. 이제 다른 기기에서도 로그인만 하면 돼요');location.reload()}catch(e){
-  if(e?.code==='auth/credential-already-in-use'){const c=GoogleAuthProvider.credentialFromError(e);if(c){await signInWithCredential(AUTH,c);toast('이미 쓰던 Google 계정으로 들어왔어요');location.reload();return}}
-  if(e?.code!=='auth/popup-closed-by-user')toast(authMsg(e))}};
-A.logout=()=>ask('로그아웃할까요? 다시 Google로 로그인하면 그대로 이어져요.',async()=>{await signOut(AUTH);location.reload()});
-function authMsg(e){return({'auth/operation-not-allowed':'Firebase에서 Google 로그인을 켜 주세요. (README 3단계)','auth/unauthorized-domain':'Firebase 승인된 도메인에 이 주소를 추가해 주세요. (README 6단계)','auth/network-request-failed':'인터넷 연결을 확인해 주세요.'})[e?.code]||'로그인하지 못했어요. 다시 시도해 주세요.'}
+/* 이름 → 내부용 로그인 주소 (실제 메일은 안 보냄) */
+const nameMail=n=>'u'+Array.from(new TextEncoder().encode(n.trim().toLowerCase())).map(b=>b.toString(16).padStart(2,'0')).join('')+'@realboktrip.app';
+A['auth-toggle']=()=>{S.signup=!S.signup;render()};
+document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(f!=='auth-in'&&f!=='auth-up')return;e.preventDefault();
+  const n=($('#au-name').value||'').trim().replace(/\s+/g,''),pw=$('#au-pw').value||'';
+  if(!n)return toast('이름을 적어 주세요');if(pw.length<6)return toast('비밀번호는 6자 이상이에요');
+  try{
+    if(f==='auth-up'){if(pw!==$('#au-pw2').value)return toast('비밀번호가 서로 달라요');const r=await createUserWithEmailAndPassword(AUTH,nameMail(n),pw);await updateProfile(r.user,{displayName:n})}
+    else await signInWithEmailAndPassword(AUTH,nameMail(n),pw);
+    saveName(n);
+  }catch(err){toast(authMsg(err))}
+});
+A.logout=()=>ask('로그아웃할까요? 다시 이름·비밀번호로 로그인하면 그대로 이어져요.',async()=>{await signOut(AUTH);location.reload()});
+function authMsg(e){return({'auth/operation-not-allowed':'Firebase에서 이메일/비밀번호 로그인을 켜 주세요.','auth/email-already-in-use':'이미 있는 이름이에요. 로그인을 눌러 주세요.','auth/invalid-credential':'이름이나 비밀번호가 맞지 않아요.','auth/wrong-password':'비밀번호가 맞지 않아요.','auth/user-not-found':'없는 이름이에요. 계정 만들기를 눌러 주세요.','auth/weak-password':'비밀번호를 6자 이상으로 해 주세요.','auth/too-many-requests':'너무 많이 시도했어요. 잠시 뒤에 다시 해 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.'})[e?.code]||'로그인하지 못했어요. 다시 시도해 주세요.'}
 
 async function afterLogin(){
   if(!CODE){try{const d=await getDoc(doc(FS,`users/${ME}`));const c=d.exists()&&(d.data().last||(d.data().spaces||[])[0]);if(c&&okCode(c))setCode(c)}catch(e){}}
+  if(!CODE&&DEFAULT_SPACE&&okCode(DEFAULT_SPACE))setCode(DEFAULT_SPACE);
   if(!CODE){S.gate='nocode';render();return}
   S.gate='loading';render();watchSpace();
 }
@@ -686,9 +697,8 @@ function start(){
     try{FS=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
     catch(e){FS=initializeFirestore(app,{})}
     AUTH=getAuth(app);
-    getRedirectResult(AUTH).catch(e=>toast(authMsg(e)));
     onAuthStateChanged(AUTH,u=>{
-      if(!u){S.user=null;S.gate='login';render();return}
+      if(!u||u.isAnonymous){if(u)signOut(AUTH);S.user=null;S.gate='login';render();return}
       if(ME===u.uid)return;
       ME=u.uid;S.user=u;
       if(!u.isAnonymous&&u.displayName&&!myName)saveName(u.displayName);

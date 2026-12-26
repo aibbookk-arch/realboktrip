@@ -57,7 +57,7 @@ service cloud.firestore {
 
       // 복구 코드 확인용 문서: 맞는 코드를 적을 때만 만들 수 있음
       match /_join/{uid} {
-        allow create: if signedIn() && request.auth.uid == uid
+        allow create, update: if signedIn() && request.auth.uid == uid
           && request.resource.data.code
              == get(/databases/$(database)/documents/spaces/$(code)/_private/recovery).data.code;
       }
