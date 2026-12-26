@@ -1,0 +1,1 @@
+{"name": "웨딩 예산 정산", "short_name": "웨딩정산", "start_url": "./", "display": "standalone", "background_color": "#ffffff", "theme_color": "#6b1f3e", "icons": [{"src": "../icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
