@@ -510,7 +510,7 @@ function renderCode(){
   <div class="card"><b>처음 만드는 사람이에요</b><p class="mut">새 여행 공간을 만들어요. 만든 뒤 설정 탭에서 초대 링크를 복사해 같이 갈 사람에게 보내 주세요.</p><button class="btn" style="width:100%" data-a="code-new">새 공간 만들기</button></div>`;
 }
 const okCode=c=>/^[a-z0-9]{12,40}$/.test(c);
-function setCode(c){CODE=c;try{localStorage.setItem('rbtCode',c)}catch(e){}}
+function setCode(c){if(DEFAULT_SPACE)c=DEFAULT_SPACE;CODE=c;try{localStorage.setItem('rbtCode',c)}catch(e){}}
 function shareLink(){return location.origin+location.pathname+'#join-'+CODE}
 function newCode(){const ch='abcdefghjkmnpqrstuvwxyz23456789',a=crypto.getRandomValues(new Uint8Array(16));return [...a].map(x=>ch[x%ch.length]).join('')}
 A['code-new']=()=>ask('새 여행 공간을 만들까요? 초대 링크를 받았다면 새로 만들지 말고 그 링크로 들어와야 같이 쓸 수 있어요.',()=>{setCode(newCode());location.reload()});
@@ -551,6 +551,8 @@ checks:[
 
 /* ---------- Firebase 연결 (기존 화면 코드가 쓰던 db 모양에 맞춘 어댑터) ---------- */
 let CODE='';try{CODE=localStorage.getItem('rbtCode')||''}catch(e){}
+/* 우리 여행 공간 하나로 고정: 예전에 저장된 다른 코드는 무시 */
+if(DEFAULT_SPACE){CODE=DEFAULT_SPACE;try{localStorage.setItem('rbtCode',CODE)}catch(e){}}
 let FS=null;
 const wrap=d=>({id:d.id,exists:d.exists(),data:()=>d.data(),metadata:d.metadata});
 const docA=path=>({id:path.split('/').pop(),path,
@@ -580,7 +582,7 @@ function watchSpace(){
     if(!s.exists()){
       if(s.metadata.fromCache){S.gate='loading';render();return}
       SPACE=null;S.gate='name-new';render();
-      if(myName&&!claimed)claimSpace();
+      if(myName&&!claimed&&!DEFAULT_SPACE)claimSpace();
       return;
     }
     SPACE=s.data();spaceFails=0;
