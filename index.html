@@ -21,6 +21,7 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .tm{display:block;font-weight:800;font-size:15px;color:var(--pri,#4f6ef7);margin-bottom:2px;letter-spacing:.02em}
+.card.now{border:2px solid var(--pri);}
 </style>
 </head>
 <body>
@@ -133,6 +134,8 @@ const WD=['일','월','화','수','목','금','토'];
 const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today=()=>ymd(new Date());
+/* 일정 시작 시각(분), 없으면 -1 */
+const tmin=x=>{const v=x.type==='flight'?x.dep:x.t1;const m=/^(\d{1,2}):(\d{2})/.exec(v||'');return m?(+m[1])*60+(+m[2]):-1};
 const diff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
 const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
 const fmt=s=>{const d=pd(s);return `${d.getMonth()+1}.${d.getDate()}/${WD[d.getDay()]}`};
@@ -171,7 +174,12 @@ const tdoc=(id=S.tid)=>S.db.doc(`trips/${id}`);
 /* 시드니 여행 위시리스트 (한 번만 추가, 지운 항목은 다시 안 생김) */
 const WISH=[["w01", {"kind": "todo", "text": "먹기: 본다이 비치에서 폭립", "done": false, "del": false, "at": 100}], ["w02", {"kind": "todo", "text": "본다이에서 슬로우 러닝 700", "done": false, "del": false, "at": 101}], ["w03", {"kind": "todo", "text": "맨리비치 스노클링 (셸리 비치 쪽)", "done": false, "del": false, "at": 102}], ["w04", {"kind": "todo", "text": "왓슨스 베이 도일스 온 더 비치 피시앤칩스", "done": false, "del": false, "at": 103}], ["w05", {"kind": "todo", "text": "테이크아웃 쌈", "done": false, "del": false, "at": 104}], ["w06", {"kind": "todo", "text": "공원 바비큐", "done": false, "del": false, "at": 105}], ["w07", {"kind": "todo", "text": "맥주·와인 마시기", "done": false, "del": false, "at": 106}], ["w08", {"kind": "todo", "text": "후보: 와이너리 투어 (헌터밸리)", "done": false, "del": false, "at": 107}], ["w09", {"kind": "todo", "text": "후보: 넬슨베이 돌고래 수영 + 포트스테판 1일 투어", "done": false, "del": false, "at": 108}], ["w10", {"kind": "todo", "text": "카지노 가서 돈 따기 🎰", "done": false, "del": false, "at": 109}], ["w11", {"kind": "todo", "text": "차이나타운 오렌지치킨 + 패디스 마켓", "done": false, "del": false, "at": 110}], ["w12", {"kind": "todo", "text": "먹기: 미트파이", "done": false, "del": false, "at": 111}], ["w13", {"kind": "todo", "text": "브런치 먹기", "done": false, "del": false, "at": 112}], ["w14", {"kind": "todo", "text": "골드코스트(1/10): 카빌 애비뉴", "done": false, "del": false, "at": 113}], ["w15", {"kind": "todo", "text": "골드코스트: 마이애미 마켓 (여는 요일 확인)", "done": false, "del": false, "at": 114}], ["w16", {"kind": "todo", "text": "쇼핑: CK·타미힐피거 (아울렛)", "done": false, "del": false, "at": 115}], ["w17", {"kind": "todo", "text": "호주 의상 체크 · 꽃 사기", "done": false, "del": false, "at": 116}], ["w18", {"kind": "todo", "text": "이심 구매", "done": false, "del": false, "at": 117}], ["w19", {"kind": "todo", "text": "호주 ETA(비자) 신청", "done": false, "del": false, "at": 118}], ["p01", {"kind": "pack", "cat": "세면·화장품", "text": "포포크림", "who": 2, "done": false, "del": false, "at": 200}], ["p02", {"kind": "pack", "cat": "세면·화장품", "text": "캔서카운슬 울트라 선스크린 로션 (현지 구매)", "who": 2, "done": false, "del": false, "at": 201}], ["p03", {"kind": "pack", "cat": "기타", "text": "티투", "who": 2, "done": false, "del": false, "at": 202}], ["p04", {"kind": "pack", "cat": "기타", "text": "스노클 장비: 물안경·오리발·암튜브 (현지 구매)", "who": 2, "done": false, "del": false, "at": 203}]];
 let wishBusy=false;
-async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;const miss=WISH.filter(([id])=>!S.checks.some(c=>c.id===id));if(!miss.length)return;wishBusy=true;for(const[id,d]of miss){try{await col('checks').doc(id).set({...d,at:Date.now()+d.at})}catch(e){break}}wishBusy=false}
+const WISH_OFF=['w08']; /* 포기한 항목: 와이너리 투어 */
+async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
+  if(S.ready.items){const add=[['r01',{type:'place',d:5,o:0,name:'더 록스 마켓 (파머스마켓)',q:'The Rocks Markets Sydney',t1:'10:00',t2:'11:30',memo:'토 10~17시 · 구경하고 간단히 먹기, 꽃 사기'}],['r02',{type:'place',d:5,o:1,name:'옵저버토리 힐 셀프 웨딩스냅 💍',q:'Observatory Hill Sydney',t1:'12:00',t2:'13:30',memo:'하버브리지 배경 · 더 록스 마켓에서 걸어서 5분'}]];
+    const miss=add.filter(([id])=>!S.items.some(x=>x.id===id));
+    if(miss.length){wishBusy=true;try{for(const[id,d]of miss)await col('items').doc(id).set({...d,del:false,at:Date.now()});
+      for(const x of S.items)if(!x.del&&x.d!==5&&/옵저버토리|Observatory/i.test((x.name||'')+(x.q||'')))await col('items').doc(x.id).update({del:true,delAt:Date.now()})}catch(e){}wishBusy=false}}for(const id of WISH_OFF){const c=S.checks.find(x=>x.id===id);if(c&&!c.del&&!c.offDone){wishBusy=true;try{await col('checks').doc(id).update({del:true,delAt:Date.now(),offDone:true})}catch(e){}wishBusy=false}}const miss=WISH.filter(([id])=>!WISH_OFF.includes(id)&&!S.checks.some(c=>c.id===id));if(!miss.length)return;wishBusy=true;for(const[id,d]of miss){try{await col('checks').doc(id).set({...d,at:Date.now()+d.at})}catch(e){break}}wishBusy=false}
 function watchTrips(){
   let timer=setTimeout(()=>{if(!S.tripsReady){sync('연결 지연',true);render()}},10000);
   S.db.collection('trips').onSnapshot(s=>{
@@ -191,7 +199,7 @@ function openTrip(id){
   if(S.trip){const n=diff(S.trip.start,today());S.day=n>=0&&n<days(S.trip)?n:0}else S.day=0;
   if(!S.db){render();return}
   for(const n of['items','checks','costs','logs']){
-    S.unsub.push(col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));S.ready[n]=!s.metadata.fromCache;if(n==='checks'&&S.ready.checks)addWish();render()},e=>{sync('다시 연결 중',true);render();const t=S.tid;clearTimeout(retryT);retryT=setTimeout(()=>{if(S.tid===t){S.unsub.forEach(f=>f());S.unsub=[];S.tid=null;openTrip(t)}},4000)}));
+    S.unsub.push(col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));S.ready[n]=!s.metadata.fromCache;if((n==='checks'&&S.ready.checks)||(n==='items'&&S.ready.items&&S.ready.checks))addWish();render()},e=>{sync('다시 연결 중',true);render();const t=S.tid;clearTimeout(retryT);retryT=setTimeout(()=>{if(S.tid===t){S.unsub.forEach(f=>f());S.unsub=[];S.tid=null;openTrip(t)}},4000)}));
   }
   render();
 }
@@ -226,7 +234,8 @@ function fmtAmt(c){const dec=CUR[c.cur]??0;return (c.amt/10**dec).toLocaleString
 function dayEntries(d){
   const it=live(S.items),stays=it.filter(i=>i.type==='stay'&&i.ci&&i.co),out=[];
   stays.filter(s=>idx(s.co)===d&&idx(s.ci)<d).forEach(s=>out.push({it:s,k:'out'}));
-  it.filter(i=>i.type!=='stay'&&i.d===d).sort((a,b)=>(a.o??0)-(b.o??0)).forEach(i=>out.push({it:i,k:'n'}));
+  /* 시간 넣은 일정은 시간순, 시간 없는 일정은 바로 앞 일정 뒤에 붙음 */
+  {const arr=it.filter(i=>i.type!=='stay'&&i.d===d).sort((a,b)=>(a.o??0)-(b.o??0));let k=-1;const keyed=arr.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{x,k,j}});keyed.sort((a,b)=>a.k-b.k||a.j-b.j).forEach(({x})=>out.push({it:x,k:'n'}))}
   stays.filter(s=>idx(s.ci)<=d&&d<idx(s.co)).forEach(s=>out.push({it:s,k:'night',n:d-idx(s.ci)+1,tot:idx(s.co)-idx(s.ci)}));
   return out;
 }
@@ -278,6 +287,16 @@ function renderTrip(){
 /* 구글맵 저장 목록(리스트) 링크 — 둘이 같이 보기 */
 function gListsCard(){const L=(S.trip?.lists||[]);
   return `<div class="card" style="padding:12px 14px"><div class="row" style="align-items:center;justify-content:space-between"><b>📍 구글맵 저장 목록</b><button class="btn sm" data-a="glist-add">+ 목록 링크</button></div>${L.length?L.map((x,i)=>`<div class="li"><a class="tx" href="${esc(x.url)}" target="_blank" rel="noopener" style="text-decoration:none"><b>${esc(x.name||'구글맵 목록')}</b><br><span class="mut">${esc(x.by||'')} · 눌러서 구글맵에서 열기</span></a><button class="btn sm" data-a="glist-del" data-v="${i}" aria-label="삭제">✕</button></div>`).join(''):`<p class="mut" style="margin:6px 0 0">구글맵 앱 → 저장됨 → 목록 → 공유 → 링크 복사 후 여기 붙여 넣으면, 둘 다 한 번에 열어 볼 수 있어요.</p>`}</div>`}
+/* 오늘 모드: 지금 하는 일정 / 다음 일정 */
+function nowCard(ents){const d=new Date(),now=d.getHours()*60+d.getMinutes();
+  const L=ents.map(e=>e.it).filter(x=>x.type!=='stay'&&tmin(x)>=0).map(x=>{const st=tmin(x),m=/^(\d{1,2}):(\d{2})/.exec(x.type==='flight'?(x.arr||''):(x.t2||''));let en=m?(+m[1])*60+(+m[2]):st+60;if(en<st)en+=1440;return{x,st,en}});
+  const cur=L.find(o=>o.st<=now&&now<o.en),nx=L.find(o=>o.st>now);
+  const nm=x=>x.type==='flight'?`${x.from||''} → ${x.to||''} 비행기`:x.type==='move'?`${x.from||'?'} → ${x.to||'?'}`:(x.name||'일정');
+  const left=m=>m>=60?`${Math.floor(m/60)}시간 ${m%60?m%60+'분 ':''}뒤`:`${m}분 뒤`;
+  const row=(o,lab)=>`<button class="li" style="width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 0" data-a="item" data-id="${esc(o.x.id)}"><span class="tx"><span class="mut">${lab}</span><br><b>${esc(nm(o.x))}</b></span>${mappable(o.x)?`<a class="btn sm pri" href="${gopen(o.x)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">지도</a>`:''}</button>`;
+  let b='';if(cur)b+=row(cur,`지금 · ~${String(Math.floor(cur.en%1440/60)).padStart(2,'0')}:${String(cur.en%60).padStart(2,'0')}`);if(nx)b+=row(nx,`다음 · ${nx.x.type==='flight'?nx.x.dep:nx.x.t1} (${left(nx.st-now)})`);
+  if(!b)b=`<p class="mut" style="margin:6px 0 0">${L.length?'오늘 시간 정해 둔 일정은 다 끝났어요 🙌':'오늘 일정에 시간을 넣으면 지금·다음 일정을 여기서 알려 드려요.'}</p>`;
+  return `<div class="card now"><b>☀️ 오늘</b>${b}</div>`}
 function tabPlan(){
   const t=S.trip,n=days(t);
   if(S.day>=n)S.day=n-1;
@@ -285,9 +304,12 @@ function tabPlan(){
   const ds=addD(t.start,S.day),ents=dayEntries(S.day);
   h+=`<div class="dayhead"><b>Day ${S.day+1}</b><span class="mut">${fmt(ds)}</span></div>`;
   if(!S.ready.items&&!ents.length)return h+`<div class="empty">불러오는 중…</div>`;
+  const isToday=ds===today();
+  if(isToday)h+=nowCard(ents);
+  const stayEnts=ents.filter(e=>e.it.type==='stay');
   let num=0,prev=null;
   h+=`<ul class="tl">`;
-  for(const e of ents){
+  for(const e of ents.filter(e=>e.it.type!=='stay')){
     const it=e.it,[lb,cl]=TY[it.type]||TY.memo;
     if(mappable(it)){if(prev&&rq(prev)!==rq(it))h+=`<li class="gap"><a href="${gdir(rq(prev),rq(it))}" target="_blank" rel="noopener">길찾기 ›</a></li>`;prev=it}
     let ttl=it.name,ln=[];
@@ -300,10 +322,11 @@ function tabPlan(){
     h+=`<li class="ent${it.type==='memo'?' memo':''}">${mark}<button class="body" data-a="item" data-id="${esc(it.id)}">${tm?`<span class="tm">🕘 ${esc(tm)}</span>`:''}${it.type!=='memo'?`<span class="tag" style="background:${cl}">${lb}</span>`:''}<span class="ttl">${esc(ttl)}</span>${ln.filter(Boolean).map(x=>`<span class="ln">${esc(x)}</span>`).join('')}</button></li>`;
   }
   h+=`</ul>`;
-  if(!ents.length)h+=`<div class="empty">아직 일정이 없어요.</div>`;
+  if(!ents.filter(e=>e.it.type!=='stay').length)h+=`<div class="empty">아직 일정이 없어요.</div>`;
+  if(stayEnts.length)h+=`<div class="card stays"><b>🏨 숙소</b>${stayEnts.map(e=>{const it=e.it,sub=e.k==='out'?'오늘 체크아웃':`${e.n}박째 / ${e.tot}박${e.n===1?' · 오늘 체크인':''}`;return `<button class="li" style="width:100%;text-align:left;background:none;border:0;color:inherit;padding:8px 0" data-a="item" data-id="${esc(it.id)}"><span class="tx"><b>${esc(it.name||'숙소')}</b><br><span class="mut">${esc(sub)}</span></span><span class="mut">›</span></button>`}).join('')}</div>`;
   const outs=live(S.items).filter(i=>i.type!=='stay'&&(i.d<0||i.d>=n));
   if(outs.length)h+=`<div class="card"><b>여행 기간 밖 일정 ${outs.length}개</b><p class="mut">여행 날짜를 바꿔서 기간 밖으로 나간 일정이에요. 눌러서 날짜를 다시 골라 주세요.</p>${outs.map(i=>`<div class="li"><button class="tx btn sm" style="text-align:left" data-a="item" data-id="${esc(i.id)}">${esc(i.type==='memo'?i.memo:i.name)}</button></div>`).join('')}</div>`;
-  const qs=ents.map(e=>e.it).filter(mappable).map(rq).filter((q,i,a)=>q&&q!==a[i-1]);
+  const qs=ents.map(e=>e.it).filter(x=>x.type!=='stay').filter(mappable).map(rq).filter((q,i,a)=>q&&q!==a[i-1]);
   h+=`<div class="dayact"><button class="btn" data-a="add" data-v="memo">메모 추가</button><button class="btn pri" data-a="add" data-v="place">장소 추가</button></div>`;
   if(qs.length>1){const ru='https://www.google.com/maps/dir/'+qs.map(encodeURIComponent).join('/');S.dayRoute=ru;h+=`<div class="row"><a class="btn" style="flex:1;display:flex;align-items:center;justify-content:center;text-decoration:none" href="${ru}" target="_blank" rel="noopener">이 날 동선 구글맵 ›</a><button class="btn" data-a="share-day">동선 공유</button></div>`}
   h+=`<button class="fab" data-a="add" data-v="place" aria-label="일정 추가">+</button>`;
