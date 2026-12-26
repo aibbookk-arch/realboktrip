@@ -553,7 +553,7 @@ function renderCode(){
 }
 const okCode=c=>/^[a-z0-9]{12,40}$/.test(c);
 function setCode(c){if(DEFAULT_SPACE)c=DEFAULT_SPACE;CODE=c;try{localStorage.setItem('rbtCode',c)}catch(e){}}
-function shareLink(){return location.origin+location.pathname+'#join-'+CODE}
+function shareLink(){return DEFAULT_SPACE?location.origin+location.pathname:location.origin+location.pathname+'#join-'+CODE}
 function newCode(){const ch='abcdefghjkmnpqrstuvwxyz23456789',a=crypto.getRandomValues(new Uint8Array(16));return [...a].map(x=>ch[x%ch.length]).join('')}
 A['code-new']=()=>ask('새 여행 공간을 만들까요? 초대 링크를 받았다면 새로 만들지 말고 그 링크로 들어와야 같이 쓸 수 있어요.',()=>{setCode(newCode());location.reload()});
 A.share=async()=>{try{await navigator.clipboard.writeText(shareLink());toast('링크를 복사했어요. 카톡으로 보내 주세요')}catch(e){$('#share-link')?.select();toast('링크를 길게 눌러 복사해 주세요')}};
@@ -661,9 +661,10 @@ function renderGate(){
   if(S.gate==='loading')return head+`<div class="empty">${S.initErr?esc(S.initErr):'여행 공간 확인 중…'}</div>`;
   const nameForm=(btn,f)=>`<form data-f="${f}"><label class="f"><span>내 이름 (상대에게 보여요)</span><input id="gate-name" maxlength="12" required value="${esc(myName)}" placeholder="예: 복경"></label><button class="btn pri" style="width:100%">${btn}</button></form>`;
   const recover=`<details style="margin-top:12px"><summary class="mut">복구 코드가 있어요</summary><form data-f="gate-rec" style="margin-top:8px"><label class="f"><span>복구 코드</span><input id="gate-rec" autocomplete="off" autocapitalize="characters" placeholder="ABCD-1234"></label><button class="btn" style="width:100%">복구 코드로 바로 들어가기</button></form><p class="mut">휴대폰을 바꿨거나 브라우저 기록이 지워졌을 때, 설정에 있던 복구 코드로 수락 없이 들어올 수 있어요.</p></details>`;
+  if(S.gate==='name-new'&&DEFAULT_SPACE)return head+`<div class="card"><b>여행 공간을 불러오지 못했어요</b><p class="mut">인터넷 연결을 확인하고 다시 시도해 주세요.</p><button class="btn pri" style="width:100%" data-a="reload">다시 시도</button></div>`;
   if(S.gate==='name-new')return head+`<div class="hero"><h2>둘만의 여행 공간</h2><p>내 이름을 정하면 공간이 만들어져요.</p></div><div class="card">${nameForm('시작하기','gate-new')}</div>`;
   if(S.gate==='pending')return head+`<div class="hero"><h2>참여 요청을 보냈어요</h2><p>${esc(owner)}님이 수락하면 바로 열려요. 이 화면을 켜 둬도 되고, 나중에 다시 열어도 돼요.</p></div><div class="card"><div class="li"><span class="tx">요청한 이름</span><b>${esc(SPACE.members[ME].name||'')}</b></div><button class="btn" style="width:100%;margin-top:10px" data-a="req-cancel">요청 취소</button>${recover}</div>`;
-  return head+`<div class="hero"><h2>함께 쓰기 초대</h2><p>${esc(owner)}님의 여행 공간이에요. 참여를 요청하면 ${esc(owner)}님이 수락한 뒤 같이 쓸 수 있어요.</p></div><div class="card">${nameForm('참여 요청 보내기','gate-req')}${recover}</div>`;
+  return head+`<div class="hero"><h2>${esc(owner)}님의 여행</h2><p>참여 요청을 보내면 ${esc(owner)}님이 수락한 뒤 바로 같이 쓸 수 있어요.</p></div><div class="card"><form data-f="gate-req"><input type="hidden" id="gate-name" value="${esc(myName||S.user?.displayName||'')}"><div class="li"><span class="tx">내 이름</span><b>${esc(myName||S.user?.displayName||'')}</b></div><button class="btn pri" style="width:100%;margin-top:8px">참여 요청 보내기</button></form>${recover}<p class="mut" style="margin-top:12px">${esc(S.user?.displayName||myName||'')} 로 로그인됨 · <button class="btn sm" data-a="logout">로그아웃</button></p></div>`;
 }
 function memberStrip(){
   if(!SPACE)return'';
@@ -680,9 +681,9 @@ function membersHTML(){
 function membersCard(){
   if(S.recovery===undefined){S.recovery=null;getDoc(recRef()).then(d=>{if(d.exists())S.recovery=d.data().code;else{const c=newRecovery();setDoc(recRef(),{code:c,at:Date.now()}).then(()=>{S.recovery=c;render()}).catch(()=>{});return}render()}).catch(()=>{})}
   return `<div class="card"><b>함께 쓰는 사람</b>${membersHTML()}
-  <p class="mut" style="margin-top:12px">아래 링크를 보내면, 받은 사람이 이름을 적고 참여를 요청해요. 내가 <b>수락</b>해야 일정을 볼 수 있어요.</p>
+  <p class="mut" style="margin-top:12px">이 링크를 보내면, 받은 사람이 <b>계정 만들기 → 참여 요청</b>을 해요. 내가 <b>수락</b>하면 같이 쓸 수 있어요.</p>
   <input readonly id="share-link" value="${esc(shareLink())}" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:14px">
-  <div class="row" style="margin-top:8px"><button class="btn pri" data-a="share">초대 링크 복사</button><button class="btn" data-a="leave">다른 공간으로</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn pri" data-a="share">링크 복사</button>${DEFAULT_SPACE?'':'<button class="btn" data-a="leave">다른 공간으로</button>'}</div>
   <p class="mut" style="margin-top:12px">${esc(S.user?.displayName||myName||'')} 로 로그인됨 · <button class="btn sm" data-a="logout">로그아웃</button></p>
   <div class="li" style="margin-top:12px;border-top:1px solid var(--line)"><span class="tx"><b>복구 코드</b><br><span class="mut">휴대폰을 바꾸거나 기록이 지워졌을 때 수락 없이 다시 들어오는 코드예요. 캡처해 두세요.</span></span><b style="font-size:18px;letter-spacing:.05em">${esc(S.recovery||'…')}</b></div></div>`;
 }
@@ -727,7 +728,7 @@ function renderLogin(){
   const head=topbar('리얼복트립');
   if(S.gate==='auth')return head+`<div class="empty">${S.initErr?esc(S.initErr):'로그인 확인 중…'}</div>`;
   const su=S.signup;
-  return head+`<div class="hero"><h2>${su?'처음 오셨어요':'로그인'}</h2><p>${su?'쓸 이름과 비밀번호를 정해 주세요. 다음부터는 어느 휴대폰에서든 이 이름·비밀번호로 들어와요.':'이름과 비밀번호를 넣어 주세요.'}</p></div>
+  return head+`<div class="hero"><h2>${su?'처음 오셨어요':'로그인'}</h2><p>${su?'쓸 이름과 비밀번호를 정해 주세요. 다음부터는 어느 휴대폰·브라우저에서든 이 이름·비밀번호로 들어와요.':'복경·진형의 여행 플래너예요. 이름과 비밀번호로 들어와요.'}</p></div>
   <div class="card"><form data-f="auth-${su?'up':'in'}">
   <label class="f"><span>이름</span><input id="au-name" maxlength="12" required autocomplete="username" value="${esc(myName)}" placeholder="예: 복경"></label>
   <label class="f"><span>비밀번호 (6자 이상)</span><input id="au-pw" type="password" minlength="6" required autocomplete="${su?'new-password':'current-password'}"></label>
