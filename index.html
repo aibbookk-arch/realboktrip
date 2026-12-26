@@ -634,7 +634,7 @@ function membersCard(){
   <div class="row" style="margin-top:8px"><button class="btn pri" data-a="share">초대 링크 복사</button><button class="btn" data-a="leave">이 기기에서 나가기</button></div>
   <div class="li" style="margin-top:12px;border-top:1px solid var(--line)"><span class="tx"><b>복구 코드</b><br><span class="mut">휴대폰을 바꾸거나 기록이 지워졌을 때 수락 없이 다시 들어오는 코드예요. 캡처해 두세요.</span></span><b style="font-size:18px;letter-spacing:.05em">${esc(S.recovery||'…')}</b></div></div>`;
 }
-A['mem-open']=()=>modal(`<h3>함께 쓰는 사람</h3>${membersHTML()}<div class="row" style="margin-top:12px"><button class="btn" data-x>닫기</button></div>`,s=>{s.querySelector('[data-x]').onclick=close});
+A['mem-open']=()=>modal(`<h3>함께 쓰는 사람</h3>${membersHTML()}<p class="mut" style="margin-top:12px">초대 링크를 복사해서 카톡으로 보내면, 받은 사람이 참여를 요청하고 내가 수락하면 같이 쓸 수 있어요.</p><div class="row"><button class="btn pri" data-sh>초대 링크 복사</button><button class="btn" data-x>닫기</button></div>`,s=>{s.querySelector('[data-x]').onclick=close;s.querySelector('[data-sh]').onclick=()=>A.share()});
 const memUpd=async(data,msg)=>{close();try{await updateDoc(spaceRef(),data);if(msg)toast(msg)}catch(e){toast(fsErr(e))}};
 A['mem-ok']=el=>{const m=SPACE.members[el.dataset.id];memUpd({[`members.${el.dataset.id}.status`]:'approved',[`members.${el.dataset.id}.role`]:'member',[`members.${el.dataset.id}.joinedAt`]:Date.now()},`${m?.name||''}님을 수락했어요. 이제 같이 쓸 수 있어요`)};
 A['mem-no']=el=>memUpd({[`members.${el.dataset.id}`]:deleteField()},'요청을 거절했어요');
