@@ -21,6 +21,11 @@ service cloud.firestore {
            == get(/databases/$(database)/documents/spaces/$(code)/_private/recovery).data.code;
     }
 
+    // 내 계정이 들어가 있는 공간 목록 (다른 브라우저에서 로그인하면 바로 이어지게)
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
     // 여행 공간 문서: 함께 쓰는 사람 목록(이름·상태·마지막 접속)
     match /spaces/{code} {
       // 코드를 아는 사람은 누가 함께하는지(이름) 볼 수 있음 — 참여 요청 화면에 필요

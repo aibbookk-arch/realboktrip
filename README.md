@@ -23,10 +23,11 @@
 3. 화면에 나오는 `firebaseConfig = { ... }` 안의 값(apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId)을 **`config.js`의 같은 이름 칸에 복사**해서 저장
    - 이 값은 웹에 공개돼도 괜찮은 값이에요. 실제 보호는 4단계 보안 규칙이 해요.
 
-## 3단계. 익명 로그인 켜기
-1. 왼쪽 메뉴 **빌드 → Authentication → 시작하기**
-2. **로그인 방법** 탭 → **익명** → 사용 설정 → 저장
-   - 사용자가 따로 로그인하지 않아도 앱이 자동으로 접속하게 해 줘요.
+## 3단계. Google 로그인 켜기
+1. 왼쪽 메뉴 **빌드 → Authentication → 로그인 방법** 탭
+2. **새 제공업체 추가 → Google** → 사용 설정 → 프로젝트 지원 이메일 선택 → 저장
+   - 한 번 로그인하면 어느 브라우저·휴대폰에서도 내 여행이 바로 이어져요.
+   - (예전에 켠 **익명** 로그인은 그대로 둬도 돼요.)
 
 ## 4단계. Firestore 데이터베이스 만들기 + 보안 규칙
 1. 왼쪽 메뉴 **빌드 → Firestore Database → 데이터베이스 만들기**
@@ -41,7 +42,7 @@
 4. 저장소 **Settings → Pages** → Branch를 **main / (root)** 로 → Save
 5. 1~2분 뒤 위쪽에 나오는 주소가 앱 주소예요: `https://내아이디.github.io/realboktrip/`
 
-## 6단계. (권장) 승인된 도메인 추가
+## 6단계. (필수) 승인된 도메인 추가
 Firebase **Authentication → 설정 → 승인된 도메인 → 도메인 추가** → `내아이디.github.io`
 
 ## 7단계. 처음 사용하기

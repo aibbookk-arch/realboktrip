@@ -120,8 +120,8 @@ button{cursor:pointer}
 <script type="module">
 import { firebaseConfig } from './config.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, deleteField } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, linkWithPopup, signInWithCredential, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, deleteField, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -220,6 +220,7 @@ function dayEntries(d){
 /* ---------- render ---------- */
 function render(){
   const a=$('#app');const focus=document.activeElement?.id;
+  if(S.gate==='auth'||S.gate==='login'){a.innerHTML=renderLogin();return}
   if(!CODE){a.innerHTML=renderCode();return}
   if(S.gate!=='ok'){a.innerHTML=renderGate();return}
   if(!S.db){a.innerHTML=topbar('리얼복트립')+`<div class="card empty">${S.initErr?esc(S.initErr):'연결하는 중…'}</div>`;return}
@@ -506,7 +507,7 @@ const okCode=c=>/^[a-z0-9]{12,40}$/.test(c);
 function setCode(c){CODE=c;try{localStorage.setItem('rbtCode',c)}catch(e){}}
 function shareLink(){return location.origin+location.pathname+'#join-'+CODE}
 function newCode(){const ch='abcdefghjkmnpqrstuvwxyz23456789',a=crypto.getRandomValues(new Uint8Array(16));return [...a].map(x=>ch[x%ch.length]).join('')}
-A['code-new']=()=>ask('새 여행 공간을 만들까요? 초대 링크를 받았다면 새로 만들지 말고 그 링크로 들어와야 같이 쓸 수 있어요.',()=>{setCode(newCode());start()});
+A['code-new']=()=>ask('새 여행 공간을 만들까요? 초대 링크를 받았다면 새로 만들지 말고 그 링크로 들어와야 같이 쓸 수 있어요.',()=>{setCode(newCode());location.reload()});
 A.share=async()=>{try{await navigator.clipboard.writeText(shareLink());toast('링크를 복사했어요. 카톡으로 보내 주세요')}catch(e){$('#share-link')?.select();toast('링크를 길게 눌러 복사해 주세요')}};
 A.leave=()=>ask('이 기기에서 여행 공간을 나갈까요? 데이터는 지워지지 않아요. 다른 사람의 초대 링크로 들어가려면 먼저 나가야 해요.',()=>{try{localStorage.removeItem('rbtCode')}catch(e){}location.hash='';location.reload()});
 A.sample=async()=>{
@@ -515,7 +516,7 @@ A.sample=async()=>{
   for(const [c,list] of [['items',SAMPLE.items],['checks',SAMPLE.checks]])for(const r of list){const{id:did,...rest}=r;if(!await W(()=>S.db.doc(base+c+'/'+did).set({...rest,del:false,at:rest.at||Date.now()})))return}
   toast('일정을 넣었어요');go('#trip-'+id);
 };
-document.addEventListener('submit',e=>{if(e.target.dataset.f!=='code')return;e.preventDefault();const c=$('#code-in').value.trim().toLowerCase().replace(/^.*#join-/,'');if(!okCode(c))return toast('코드를 다시 확인해 주세요 (영어 소문자·숫자 12자 이상)');setCode(c);start()});
+document.addEventListener('submit',e=>{if(e.target.dataset.f!=='code')return;e.preventDefault();const c=$('#code-in').value.trim().toLowerCase().replace(/^.*#join-/,'');if(!okCode(c))return toast('코드를 다시 확인해 주세요 (영어 소문자·숫자 12자 이상)');setCode(c);location.reload()});
 
 const SAMPLE={trip:{title:'시드니, 브리즈번 여행',dest:'시드니 · 골드코스트 · 브리즈번',start:'2027-01-04',end:'2027-01-14',names:['나','남자친구'],budget:0,cur:'AUD'},
 items:[
@@ -558,7 +559,7 @@ const makeDb=()=>({doc:p=>docA(`spaces/${CODE}/${p}`),collection:p=>colA(`spaces
 /* ---------- 함께 쓰는 사람(공동 작업자): 참여 요청 → 수락 → 접속 상태 ---------- */
 let ME='',SPACE=null,beat=null,seenReq=new Set(),claimed=false;
 let myName='';try{myName=localStorage.getItem('rbtName')||''}catch(e){}
-S.gate='loading';
+S.gate='auth';let AUTH=null;
 const spaceRef=()=>doc(FS,`spaces/${CODE}`);
 const recRef=()=>doc(FS,`spaces/${CODE}/_private/recovery`);
 const saveName=n=>{myName=n;try{localStorage.setItem('rbtName',n)}catch(e){}};
@@ -580,7 +581,7 @@ function watchSpace(){
     const m=SPACE.members?.[ME],was=S.gate;
     if(m?.status==='approved'){
       S.gate='ok';
-      if(!S.db){S.db=makeDb();watchTrips();S.tid=null;route();startBeat()}
+      if(!S.db){S.db=makeDb();watchTrips();S.tid=null;route();startBeat();setDoc(doc(FS,`users/${ME}`),{spaces:arrayUnion(CODE),last:CODE,name:myName,at:Date.now()},{merge:true}).catch(()=>{})}
       for(const p of members().filter(x=>x.status==='pending'))if(!seenReq.has(p.uid)){seenReq.add(p.uid);toast(`${p.name||'누군가'}님이 함께 쓰기를 요청했어요`,'확인',()=>A['mem-open']())}
     }else{
       if(was==='ok'){location.reload();return}
@@ -631,7 +632,8 @@ function membersCard(){
   return `<div class="card"><b>함께 쓰는 사람</b>${membersHTML()}
   <p class="mut" style="margin-top:12px">아래 링크를 보내면, 받은 사람이 이름을 적고 참여를 요청해요. 내가 <b>수락</b>해야 일정을 볼 수 있어요.</p>
   <input readonly id="share-link" value="${esc(shareLink())}" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:14px">
-  <div class="row" style="margin-top:8px"><button class="btn pri" data-a="share">초대 링크 복사</button><button class="btn" data-a="leave">이 기기에서 나가기</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn pri" data-a="share">초대 링크 복사</button><button class="btn" data-a="leave">다른 공간으로</button></div>
+  ${S.user?.isAnonymous?`<div class="settle" style="margin-top:12px">이 기기는 아직 로그인 전이에요. <b>Google 계정 연결</b>을 하면 다른 브라우저·휴대폰에서도 로그인만 하면 바로 이어져요.<br><button class="btn pri sm" style="margin-top:8px" data-a="link-google">Google 계정 연결</button></div>`:`<p class="mut" style="margin-top:12px">${esc(S.user?.email||'')} 로 로그인됨 · <button class="btn sm" data-a="logout">로그아웃</button></p>`}
   <div class="li" style="margin-top:12px;border-top:1px solid var(--line)"><span class="tx"><b>복구 코드</b><br><span class="mut">휴대폰을 바꾸거나 기록이 지워졌을 때 수락 없이 다시 들어오는 코드예요. 캡처해 두세요.</span></span><b style="font-size:18px;letter-spacing:.05em">${esc(S.recovery||'…')}</b></div></div>`;
 }
 A['mem-open']=()=>modal(`<h3>함께 쓰는 사람</h3>${membersHTML()}<p class="mut" style="margin-top:12px">초대 링크를 복사해서 카톡으로 보내면, 받은 사람이 참여를 요청하고 내가 수락하면 같이 쓸 수 있어요.</p><div class="row"><button class="btn pri" data-sh>초대 링크 복사</button><button class="btn" data-x>닫기</button></div>`,s=>{s.querySelector('[data-x]').onclick=close;s.querySelector('[data-sh]').onclick=()=>A.share()});
@@ -650,18 +652,48 @@ document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f||!
   if(f==='gate-req'){try{await updateDoc(spaceRef(),{[`members.${ME}`]:{name:n,status:'pending',requestedAt:Date.now()}})}catch(err){toast(fsErr(err))}}
 });
 
+function inApp(){return /KAKAOTALK|Instagram|FBAN|FBAV|NAVER|Line\//i.test(navigator.userAgent)}
+function renderLogin(){
+  const head=topbar('리얼복트립');
+  if(S.gate==='auth')return head+`<div class="empty">${S.initErr?esc(S.initErr):'로그인 확인 중…'}</div>`;
+  const kakao=inApp();
+  return head+`<div class="hero"><h2>로그인하고<br>같이 써요</h2><p>한 번 로그인하면 어느 브라우저·휴대폰에서도 내 여행이 바로 이어져요.</p></div>
+  <div class="card">${kakao?`<p style="color:var(--hot);font-weight:700">카톡·인스타 안에서는 Google 로그인이 막혀 있어요.</p><p class="mut">오른쪽 아래(또는 위) 메뉴에서 <b>다른 브라우저로 열기</b>를 눌러 사파리·크롬에서 열어 주세요.</p>`:''}
+  <button class="btn pri" style="width:100%;margin-top:6px" data-a="login">Google로 로그인</button>
+  <p class="mut" style="margin-top:10px">로그인한 Google 이름이 함께 쓰는 사람 목록에 보여요. 비밀번호는 Google 화면에서만 입력해요.</p></div>`;
+}
+const gprov=()=>{const p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});return p};
+A.login=async()=>{try{await signInWithPopup(AUTH,gprov())}catch(e){
+  if(e?.code==='auth/popup-blocked'||e?.code==='auth/operation-not-supported-in-this-environment'){try{await signInWithRedirect(AUTH,gprov())}catch(e2){toast(authMsg(e2))}}
+  else if(e?.code!=='auth/popup-closed-by-user'&&e?.code!=='auth/cancelled-popup-request')toast(authMsg(e))}};
+A['link-google']=async()=>{if(inApp())return toast('사파리·크롬에서 열어야 Google 연결이 돼요');try{const r=await linkWithPopup(AUTH.currentUser,gprov());if(r.user.displayName)saveName(r.user.displayName);toast('Google 계정을 연결했어요. 이제 다른 기기에서도 로그인만 하면 돼요');location.reload()}catch(e){
+  if(e?.code==='auth/credential-already-in-use'){const c=GoogleAuthProvider.credentialFromError(e);if(c){await signInWithCredential(AUTH,c);toast('이미 쓰던 Google 계정으로 들어왔어요');location.reload();return}}
+  if(e?.code!=='auth/popup-closed-by-user')toast(authMsg(e))}};
+A.logout=()=>ask('로그아웃할까요? 다시 Google로 로그인하면 그대로 이어져요.',async()=>{await signOut(AUTH);location.reload()});
+function authMsg(e){return({'auth/operation-not-allowed':'Firebase에서 Google 로그인을 켜 주세요. (README 3단계)','auth/unauthorized-domain':'Firebase 승인된 도메인에 이 주소를 추가해 주세요. (README 6단계)','auth/network-request-failed':'인터넷 연결을 확인해 주세요.'})[e?.code]||'로그인하지 못했어요. 다시 시도해 주세요.'}
+
+async function afterLogin(){
+  if(!CODE){try{const d=await getDoc(doc(FS,`users/${ME}`));const c=d.exists()&&(d.data().last||(d.data().spaces||[])[0]);if(c&&okCode(c))setCode(c)}catch(e){}}
+  if(!CODE){S.gate='nocode';render();return}
+  S.gate='loading';render();watchSpace();
+}
 let started=false;
 function start(){
-  if(!CODE||started){render();return}
-  started=true;render();
+  if(started)return;started=true;render();
   if(!firebaseConfig?.apiKey){S.initErr='config.js에 Firebase 설정값을 넣어 주세요. (README 2단계)';render();return}
   try{
     const app=initializeApp(firebaseConfig);
     try{FS=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
     catch(e){FS=initializeFirestore(app,{})}
-    const auth=getAuth(app);
-    onAuthStateChanged(auth,u=>{if(u&&!ME){ME=u.uid;watchSpace()}});
-    signInAnonymously(auth).catch(e=>{S.initErr=e?.code==='auth/operation-not-allowed'?'Firebase에서 익명 로그인을 켜 주세요. (README 3단계)':'접속하지 못했어요. 인터넷 연결을 확인하고 새로 고쳐 주세요.';sync('연결 안 됨',true);render()});
+    AUTH=getAuth(app);
+    getRedirectResult(AUTH).catch(e=>toast(authMsg(e)));
+    onAuthStateChanged(AUTH,u=>{
+      if(!u){S.user=null;S.gate='login';render();return}
+      if(ME===u.uid)return;
+      ME=u.uid;S.user=u;
+      if(!u.isAnonymous&&u.displayName&&!myName)saveName(u.displayName);
+      afterLogin();
+    });
   }catch(e){S.initErr='Firebase 설정값을 확인해 주세요.';render()}
 }
 /* 링크로 들어온 경우 코드 저장 */
