@@ -22,6 +22,7 @@ button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .tm{display:block;font-weight:800;font-size:15px;color:var(--pri,#4f6ef7);margin-bottom:2px;letter-spacing:.02em}
 .card.now{border:2px solid var(--pri);}
+.grip{font-size:24px;line-height:1;padding:14px 12px;margin-right:4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--mut)}.ent.dragging{opacity:.85;transform:scale(1.02);z-index:5}.ent.dragging .body{box-shadow:0 8px 24px rgba(0,0,0,.25)}.ent.roing{display:flex;align-items:center}.ent.roing .body{flex:1}
 </style>
 </head>
 <body>
@@ -148,6 +149,7 @@ const CUR={KRW:0,AUD:2,USD:2,JPY:0,EUR:2,CNY:2,EGP:2};
 const PCATS=['서류','전자기기','옷','세면·화장품','약','기타'];
 const PACK=[['서류','여권'],['서류','전자여행허가(ETA 등) 확인'],['서류','항공권·숙소 예약 확인서'],['서류','해외 결제 카드'],['서류','여행자 보험'],['전자기기','휴대폰 충전기'],['전자기기','보조배터리'],['전자기기','여행용 어댑터'],['전자기기','유심·eSIM'],['옷','갈아입을 옷'],['옷','잠옷'],['옷','수영복'],['옷','모자·선글라스'],['세면·화장품','세면도구'],['세면·화장품','선크림'],['약','상비약'],['기타','에코백'],['기타','지퍼백']];
 
+let drag=null;
 const S={db:null,trips:[],tid:null,trip:null,items:[],checks:[],costs:[],logs:[],tab:'plan',day:0,unsub:[],tripsReady:false,ready:{},view:'home',showPast:false};
 let me=0;try{me=+localStorage.getItem('tripMe')||0}catch(e){}
 
@@ -240,14 +242,13 @@ function fmtAmt(c){const dec=CUR[c.cur]??0;return (c.amt/10**dec).toLocaleString
 function dayEntries(d){
   const it=live(S.items),stays=it.filter(i=>i.type==='stay'&&i.ci&&i.co),out=[];
   stays.filter(s=>idx(s.co)===d&&idx(s.ci)<d).forEach(s=>out.push({it:s,k:'out'}));
-  /* 시간 넣은 일정은 시간순, 시간 없는 일정은 바로 앞 일정 뒤에 붙음 */
-  {const arr=it.filter(i=>i.type!=='stay'&&i.d===d).sort((a,b)=>(a.o??0)-(b.o??0));let k=-1;const keyed=arr.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{x,k,j}});keyed.sort((a,b)=>a.k-b.k||a.j-b.j).forEach(({x})=>out.push({it:x,k:'n'}))}
+  it.filter(i=>i.type!=='stay'&&i.d===d).sort((a,b)=>(a.o??0)-(b.o??0)).forEach(i=>out.push({it:i,k:'n'}));
   stays.filter(s=>idx(s.ci)<=d&&d<idx(s.co)).forEach(s=>out.push({it:s,k:'night',n:d-idx(s.ci)+1,tot:idx(s.co)-idx(s.ci)}));
   return out;
 }
 
 /* ---------- render ---------- */
-function render(){
+function render(){if(drag){window.__rp=1;return}
   const a=$('#app');const focus=document.activeElement?.id;
   if(S.gate==='auth'||S.gate==='login'){a.innerHTML=renderLogin();return}
   if(!CODE){a.innerHTML=renderCode();return}
@@ -295,7 +296,7 @@ function gListsCard(){const L=(S.trip?.lists||[]);
   return `<div class="card" style="padding:12px 14px"><div class="row" style="align-items:center;justify-content:space-between"><b>📍 구글맵 저장 목록</b><button class="btn sm" data-a="glist-add">+ 목록 링크</button></div>${L.length?L.map((x,i)=>`<div class="li"><a class="tx" href="${esc(x.url)}" target="_blank" rel="noopener" style="text-decoration:none"><b>${esc(x.name||'구글맵 목록')}</b><br><span class="mut">${esc(x.by||'')} · 눌러서 구글맵에서 열기</span></a><button class="btn sm" data-a="glist-del" data-v="${i}" aria-label="삭제">✕</button></div>`).join(''):`<p class="mut" style="margin:6px 0 0">구글맵 앱 → 저장됨 → 목록 → 공유 → 링크 복사 후 여기 붙여 넣으면, 둘 다 한 번에 열어 볼 수 있어요.</p>`}</div>`}
 /* 오늘 모드: 지금 하는 일정 / 다음 일정 */
 function nowCard(ents){const d=new Date(),now=d.getHours()*60+d.getMinutes();
-  const L=ents.map(e=>e.it).filter(x=>x.type!=='stay'&&tmin(x)>=0).map(x=>{const st=tmin(x),m=/^(\d{1,2}):(\d{2})/.exec(x.type==='flight'?(x.arr||''):(x.t2||''));let en=m?(+m[1])*60+(+m[2]):st+60;if(en<st)en+=1440;return{x,st,en}});
+  const L=ents.map(e=>e.it).filter(x=>x.type!=='stay'&&tmin(x)>=0).map(x=>{const st=tmin(x),m=/^(\d{1,2}):(\d{2})/.exec(x.type==='flight'?(x.arr||''):(x.t2||''));let en=m?(+m[1])*60+(+m[2]):st+60;if(en<st)en+=1440;return{x,st,en}}).sort((a,b)=>a.st-b.st);
   const cur=L.find(o=>o.st<=now&&now<o.en),nx=L.find(o=>o.st>now);
   const nm=x=>x.type==='flight'?`${x.from||''} → ${x.to||''} 비행기`:x.type==='move'?`${x.from||'?'} → ${x.to||'?'}`:(x.name||'일정');
   const left=m=>m>=60?`${Math.floor(m/60)}시간 ${m%60?m%60+'분 ':''}뒤`:`${m}분 뒤`;
@@ -308,7 +309,7 @@ function tabPlan(){
   if(S.day>=n)S.day=n-1;
   let h=gListsCard()+`<div class="days" id="days">${Array.from({length:n},(_,i)=>`<button class="${i===S.day?'on':''}" data-a="day" data-v="${i}">Day ${i+1}</button>`).join('')}</div>`;
   const ds=addD(t.start,S.day),ents=dayEntries(S.day);
-  h+=`<div class="dayhead"><b>Day ${S.day+1}</b><span class="mut">${fmt(ds)}</span><button class="btn sm" style="margin-left:auto" data-a="day-move">날짜 옮기기</button></div>`;
+  h+=`<div class="dayhead"><b>Day ${S.day+1}</b><span class="mut">${fmt(ds)}</span><span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm${S.reorder?' pri':''}" data-a="reorder">${S.reorder?'완료':'순서 바꾸기'}</button><button class="btn sm" data-a="day-move">날짜 옮기기</button></span></div>${S.reorder?'<div class="row" style="margin:0 0 8px;align-items:center"><span class="mut" style="flex:1">≡ 를 꾹 잡고 위아래로 끌어 순서를 바꿔요.</span><button class="btn sm" data-a="ro-time">시간순 정렬</button></div>':''}`;
   if(!S.ready.items&&!ents.length)return h+`<div class="empty">불러오는 중…</div>`;
   const isToday=ds===today();
   if(isToday)h+=nowCard(ents);
@@ -325,7 +326,8 @@ function tabPlan(){
     const tm=it.type==='flight'?(it.dep||''):it.type==='stay'?'':[it.t1,it.t2].filter(Boolean).join('–');
     if(it.type==='memo')ttl=it.memo;else if(it.memo)ln.push(it.memo);
     const mark=mappable(it)?`<span class="num" style="background:${cl}">${++num}</span>`:`<span class="dot" style="background:${cl}"></span>`;
-    h+=`<li class="ent${it.type==='memo'?' memo':''}">${mark}<button class="body" data-a="item" data-id="${esc(it.id)}">${tm?`<span class="tm">🕘 ${esc(tm)}</span>`:''}${it.type!=='memo'?`<span class="tag" style="background:${cl}">${lb}</span>`:''}<span class="ttl">${esc(ttl)}</span>${ln.filter(Boolean).map(x=>`<span class="ln">${esc(x)}</span>`).join('')}</button></li>`;
+    const ro=S.reorder?`<span class="grip" aria-label="끌어서 순서 바꾸기">≡</span>`:'';
+    h+=`<li class="ent${it.type==='memo'?' memo':''}${S.reorder?' roing':''}" data-id="${esc(it.id)}">${mark}${ro}<button class="body" data-a="item" data-id="${esc(it.id)}">${tm?`<span class="tm">🕘 ${esc(tm)}</span>`:''}${it.type!=='memo'?`<span class="tag" style="background:${cl}">${lb}</span>`:''}<span class="ttl">${esc(ttl)}</span>${ln.filter(Boolean).map(x=>`<span class="ln">${esc(x)}</span>`).join('')}</button></li>`;
   }
   h+=`</ul>`;
   if(!ents.filter(e=>e.it.type!=='stay').length)h+=`<div class="empty">아직 일정이 없어요.</div>`;
@@ -713,6 +715,19 @@ A['day-move']=()=>{const t=S.trip,n=days(t),from=S.day,cnt=live(S.items).filter(
       for(let k=0;k<A1.length;k++)if(!await W(()=>col('items').doc(A1[k].id).update({d:to,o:base+k})))return;
       if(mode==='swap')for(let k=0;k<B1.length;k++)if(!await W(()=>col('items').doc(B1[k].id).update({d:from,o:k})))return;
       S.day=to;render();toast(mode==='swap'?`Day ${from+1} ↔ Day ${to+1} 바꿨어요`:`Day ${to+1}로 옮겼어요`)}})};
+A.reorder=()=>{S.reorder=!S.reorder;render()};
+async function saveOrder(ids){for(let k=0;k<ids.length;k++){const x=S.items.find(i=>i.id===ids[k]);if(x&&(x.o??-1)!==k&&!await W(()=>col('items').doc(ids[k]).update({o:k})))return}}
+A['ro-time']=async()=>{const L=dayEntries(S.day).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids);toast('시간 순서로 정렬했어요')};
+/* 끌어서 순서 바꾸기 (손가락·마우스 모두) */
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('.grip');if(!g)return;const li=g.closest('li.ent');if(!li)return;e.preventDefault();
+  drag={li,ul:li.parentElement,y0:e.clientY,id:li.dataset.id};li.classList.add('dragging');try{g.setPointerCapture(e.pointerId)}catch(_){}});
+document.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();const{li,ul}=drag;
+  const sibs=[...ul.querySelectorAll('li.ent')].filter(x=>x!==li);let before=null;
+  for(const x of sibs){const r=x.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=x;break}}
+  if(before)ul.insertBefore(li,before);else{const last=sibs[sibs.length-1];if(last)last.after(li)}
+  ul.querySelectorAll('li.gap').forEach(g=>g.style.display='none')},{passive:false});
+const endDrag=async()=>{if(!drag)return;window.__rp=0;const{li,ul}=drag;drag=null;li.classList.remove('dragging');const ids=[...ul.querySelectorAll('li.ent')].map(x=>x.dataset.id).filter(Boolean);await saveOrder(ids);render()};
+document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 A.reload=()=>location.reload();
 document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f||!f.startsWith('gate-'))return;e.preventDefault();
   if(f==='gate-rec'){const c=($('#gate-rec').value||'').trim().toUpperCase();if(!/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(c))return toast('복구 코드를 확인해 주세요');const code=c.includes('-')?c:c.slice(0,4)+'-'+c.slice(4);const nm=($('#gate-name')?.value||'').trim()||myName;if(!nm)return toast('위에 내 이름을 먼저 적어 주세요');saveName(nm);
