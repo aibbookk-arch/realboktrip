@@ -167,6 +167,10 @@ const col=n=>S.db.collection(`trips/${S.tid}/${n}`);
 const tdoc=(id=S.tid)=>S.db.doc(`trips/${id}`);
 
 /* ---------- data subscriptions ---------- */
+/* 시드니 여행 위시리스트 (한 번만 추가, 지운 항목은 다시 안 생김) */
+const WISH=[["w01", {"kind": "todo", "text": "먹기: 본다이 비치에서 폭립", "done": false, "del": false, "at": 100}], ["w02", {"kind": "todo", "text": "본다이에서 슬로우 러닝 700", "done": false, "del": false, "at": 101}], ["w03", {"kind": "todo", "text": "맨리비치 스노클링 (셸리 비치 쪽)", "done": false, "del": false, "at": 102}], ["w04", {"kind": "todo", "text": "왓슨스 베이 도일스 온 더 비치 피시앤칩스", "done": false, "del": false, "at": 103}], ["w05", {"kind": "todo", "text": "테이크아웃 쌈", "done": false, "del": false, "at": 104}], ["w06", {"kind": "todo", "text": "공원 바비큐", "done": false, "del": false, "at": 105}], ["w07", {"kind": "todo", "text": "맥주·와인 마시기", "done": false, "del": false, "at": 106}], ["w08", {"kind": "todo", "text": "후보: 와이너리 투어 (헌터밸리)", "done": false, "del": false, "at": 107}], ["w09", {"kind": "todo", "text": "후보: 넬슨베이 돌고래 수영 + 포트스테판 1일 투어", "done": false, "del": false, "at": 108}], ["w10", {"kind": "todo", "text": "카지노 가서 돈 따기 🎰", "done": false, "del": false, "at": 109}], ["w11", {"kind": "todo", "text": "차이나타운 오렌지치킨 + 패디스 마켓", "done": false, "del": false, "at": 110}], ["w12", {"kind": "todo", "text": "먹기: 미트파이", "done": false, "del": false, "at": 111}], ["w13", {"kind": "todo", "text": "브런치 먹기", "done": false, "del": false, "at": 112}], ["w14", {"kind": "todo", "text": "골드코스트(1/10): 카빌 애비뉴", "done": false, "del": false, "at": 113}], ["w15", {"kind": "todo", "text": "골드코스트: 마이애미 마켓 (여는 요일 확인)", "done": false, "del": false, "at": 114}], ["w16", {"kind": "todo", "text": "쇼핑: CK·타미힐피거 (아울렛)", "done": false, "del": false, "at": 115}], ["w17", {"kind": "todo", "text": "호주 의상 체크 · 꽃 사기", "done": false, "del": false, "at": 116}], ["w18", {"kind": "todo", "text": "이심 구매", "done": false, "del": false, "at": 117}], ["w19", {"kind": "todo", "text": "호주 ETA(비자) 신청", "done": false, "del": false, "at": 118}], ["p01", {"kind": "pack", "cat": "세면·화장품", "text": "포포크림", "who": 2, "done": false, "del": false, "at": 200}], ["p02", {"kind": "pack", "cat": "세면·화장품", "text": "캔서카운슬 울트라 선스크린 로션 (현지 구매)", "who": 2, "done": false, "del": false, "at": 201}], ["p03", {"kind": "pack", "cat": "기타", "text": "티투", "who": 2, "done": false, "del": false, "at": 202}], ["p04", {"kind": "pack", "cat": "기타", "text": "스노클 장비: 물안경·오리발·암튜브 (현지 구매)", "who": 2, "done": false, "del": false, "at": 203}]];
+let wishBusy=false;
+async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;const miss=WISH.filter(([id])=>!S.checks.some(c=>c.id===id));if(!miss.length)return;wishBusy=true;for(const[id,d]of miss){try{await col('checks').doc(id).set({...d,at:Date.now()+d.at})}catch(e){break}}wishBusy=false}
 function watchTrips(){
   let timer=setTimeout(()=>{if(!S.tripsReady){sync('연결 지연',true);render()}},10000);
   S.db.collection('trips').onSnapshot(s=>{
@@ -185,7 +189,7 @@ function openTrip(id){
   if(S.trip){const n=diff(S.trip.start,today());S.day=n>=0&&n<days(S.trip)?n:0}else S.day=0;
   if(!S.db){render();return}
   for(const n of['items','checks','costs','logs']){
-    S.unsub.push(col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));S.ready[n]=!s.metadata.fromCache;render()},e=>{toast(errMsg(e));render()}));
+    S.unsub.push(col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));S.ready[n]=!s.metadata.fromCache;if(n==='checks'&&S.ready.checks)addWish();render()},e=>{toast(errMsg(e));render()}));
   }
   render();
 }
