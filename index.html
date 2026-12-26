@@ -122,7 +122,7 @@ import * as CFG from './config.js';
 const firebaseConfig=CFG.firebaseConfig, DEFAULT_SPACE=CFG.defaultSpace||'';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, deleteField, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { initializeFirestore, memoryLocalCache, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot, deleteField, arrayUnion } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -699,8 +699,7 @@ function start(){
   if(!firebaseConfig?.apiKey){S.initErr='config.js에 Firebase 설정값을 넣어 주세요. (README 2단계)';render();return}
   try{
     const app=initializeApp(firebaseConfig);
-    try{FS=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
-    catch(e){FS=initializeFirestore(app,{})}
+    FS=initializeFirestore(app,{localCache:memoryLocalCache(),experimentalAutoDetectLongPolling:true});
     AUTH=getAuth(app);
     onAuthStateChanged(AUTH,u=>{
       if(!u||u.isAnonymous){if(u)signOut(AUTH);S.user=null;S.gate='login';render();return}
