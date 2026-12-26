@@ -20,6 +20,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--pri);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.tm{display:block;font-weight:800;font-size:15px;color:var(--pri,#4f6ef7);margin-bottom:2px;letter-spacing:.02em}
 </style>
 </head>
 <body>
@@ -274,10 +275,13 @@ function renderTrip(){
   return h;
 }
 
+/* 구글맵 저장 목록(리스트) 링크 — 둘이 같이 보기 */
+function gListsCard(){const L=(S.trip?.lists||[]);
+  return `<div class="card" style="padding:12px 14px"><div class="row" style="align-items:center;justify-content:space-between"><b>📍 구글맵 저장 목록</b><button class="btn sm" data-a="glist-add">+ 목록 링크</button></div>${L.length?L.map((x,i)=>`<div class="li"><a class="tx" href="${esc(x.url)}" target="_blank" rel="noopener" style="text-decoration:none"><b>${esc(x.name||'구글맵 목록')}</b><br><span class="mut">${esc(x.by||'')} · 눌러서 구글맵에서 열기</span></a><button class="btn sm" data-a="glist-del" data-v="${i}" aria-label="삭제">✕</button></div>`).join(''):`<p class="mut" style="margin:6px 0 0">구글맵 앱 → 저장됨 → 목록 → 공유 → 링크 복사 후 여기 붙여 넣으면, 둘 다 한 번에 열어 볼 수 있어요.</p>`}</div>`}
 function tabPlan(){
   const t=S.trip,n=days(t);
   if(S.day>=n)S.day=n-1;
-  let h=`<div class="days" id="days">${Array.from({length:n},(_,i)=>`<button class="${i===S.day?'on':''}" data-a="day" data-v="${i}">Day ${i+1}</button>`).join('')}</div>`;
+  let h=gListsCard()+`<div class="days" id="days">${Array.from({length:n},(_,i)=>`<button class="${i===S.day?'on':''}" data-a="day" data-v="${i}">Day ${i+1}</button>`).join('')}</div>`;
   const ds=addD(t.start,S.day),ents=dayEntries(S.day);
   h+=`<div class="dayhead"><b>Day ${S.day+1}</b><span class="mut">${fmt(ds)}</span></div>`;
   if(!S.ready.items&&!ents.length)return h+`<div class="empty">불러오는 중…</div>`;
@@ -290,10 +294,10 @@ function tabPlan(){
     if(it.type==='flight'){ttl=`${it.from||''} ${it.dep||''} → ${it.to||''} ${it.arr||''}${it.nx?' (+1)':''}`;ln.push([it.air,it.fno].filter(Boolean).join(' · '))}
     if(it.type==='move'){ttl=`${it.from||'?'} → ${it.to||'?'}`;ln.push(it.mode||'이동 수단 미정')}
     if(it.type==='stay')ln.push(e.k==='out'?'체크아웃':`${e.n}박째 / ${e.tot}박${e.n===1?' · 체크인':''}`);
-    if((it.t1||it.t2)&&it.type!=='flight')ln.push([it.t1,it.t2].filter(Boolean).join(' – '));
+    const tm=it.type==='flight'?(it.dep||''):it.type==='stay'?'':[it.t1,it.t2].filter(Boolean).join('–');
     if(it.type==='memo')ttl=it.memo;else if(it.memo)ln.push(it.memo);
     const mark=mappable(it)?`<span class="num" style="background:${cl}">${++num}</span>`:`<span class="dot" style="background:${cl}"></span>`;
-    h+=`<li class="ent${it.type==='memo'?' memo':''}">${mark}<button class="body" data-a="item" data-id="${esc(it.id)}">${it.type!=='memo'?`<span class="tag" style="background:${cl}">${lb}</span>`:''}<span class="ttl">${esc(ttl)}</span>${ln.filter(Boolean).map(x=>`<span class="ln">${esc(x)}</span>`).join('')}</button></li>`;
+    h+=`<li class="ent${it.type==='memo'?' memo':''}">${mark}<button class="body" data-a="item" data-id="${esc(it.id)}">${tm?`<span class="tm">🕘 ${esc(tm)}</span>`:''}${it.type!=='memo'?`<span class="tag" style="background:${cl}">${lb}</span>`:''}<span class="ttl">${esc(ttl)}</span>${ln.filter(Boolean).map(x=>`<span class="ln">${esc(x)}</span>`).join('')}</button></li>`;
   }
   h+=`</ul>`;
   if(!ents.length)h+=`<div class="empty">아직 일정이 없어요.</div>`;
@@ -659,6 +663,11 @@ A['mem-ok']=el=>{const m=SPACE.members[el.dataset.id];memUpd({[`members.${el.dat
 A['mem-no']=el=>memUpd({[`members.${el.dataset.id}`]:deleteField()},'요청을 거절했어요');
 A['mem-out']=el=>{const m=SPACE.members[el.dataset.id];ask(`${m?.name||'이 사람'}님을 내보낼까요? 다시 쓰려면 초대 링크로 요청하고 수락받아야 해요.`,()=>memUpd({[`members.${el.dataset.id}`]:deleteField()},'내보냈어요'),true)};
 A['req-cancel']=async()=>{try{await updateDoc(spaceRef(),{[`members.${ME}`]:deleteField()})}catch(e){toast(fsErr(e))}};
+A['glist-add']=()=>modal(`<h3>구글맵 목록 추가</h3><p class="mut">구글맵 앱에서 <b>저장됨 → 목록 → 공유</b>를 눌러 복사한 걸 붙여 넣어 주세요.</p><label class="f"><span>공유 링크</span><textarea id="gl-url" placeholder="https://maps.app.goo.gl/..."></textarea></label><label class="f"><span>목록 이름</span><input id="gl-name" maxlength="40" placeholder="예: 진형 시드니 맛집"></label><div class="row"><button class="btn" data-x>취소</button><button class="btn pri" data-ok>추가</button></div>`,s=>{
+  s.querySelector('[data-x]').onclick=close;
+  s.querySelector('#gl-url').oninput=e=>{const r=parseShare(e.target.value);if(r&&r.name&&!s.querySelector('#gl-name').value)s.querySelector('#gl-name').value=r.name.slice(0,40)};
+  s.querySelector('[data-ok]').onclick=async()=>{const r=parseShare(s.querySelector('#gl-url').value);if(!r)return toast('링크가 없어요. 구글맵에서 공유 → 복사한 걸 붙여 넣어 주세요');const name=(s.querySelector('#gl-name').value||'').trim()||'구글맵 목록';const L=[...(S.trip?.lists||[]),{name,url:r.url,by:myName||'',at:Date.now()}];close();if(await W(()=>tdoc().update({lists:L})))toast('목록을 추가했어요')}});
+A['glist-del']=el=>{const L=[...(S.trip?.lists||[])],i=+el.dataset.v,x=L[i];if(!x)return;ask(`'${x.name}' 목록 링크를 지울까요? 구글맵의 목록 자체는 그대로예요.`,async()=>{L.splice(i,1);await W(()=>tdoc().update({lists:L}))})};
 A.reload=()=>location.reload();
 document.addEventListener('submit',async e=>{const f=e.target.dataset.f;if(!f||!f.startsWith('gate-'))return;e.preventDefault();
   if(f==='gate-rec'){const c=($('#gate-rec').value||'').trim().toUpperCase();if(!/^[A-Z0-9]{4}-?[A-Z0-9]{4}$/.test(c))return toast('복구 코드를 확인해 주세요');const code=c.includes('-')?c:c.slice(0,4)+'-'+c.slice(4);const nm=($('#gate-name')?.value||'').trim()||myName;if(!nm)return toast('위에 내 이름을 먼저 적어 주세요');saveName(nm);
