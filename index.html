@@ -254,6 +254,7 @@ async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
       await new Promise(r=>setTimeout(r,2500));
       {const L=dayEntries(9).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const o=S.items.find(x=>x.id==='n43');if(S.ready.items&&o&&!o.del&&!(o.memo||'').includes('선택')){wishBusy=true;try{await col('items').doc('n43').update({name:'(선택) '+o.name,memo:((o.memo||'')+' · 1/13은 사진 스팟 찍는 날 · 아울렛은 시간 되면 · 바뀔 수 있음').replace(/^ · /,'')})}catch(e){}wishBusy=false}}
+  if(S.ready.checks&&!S.checks.some(x=>x.id==='p10')){wishBusy=true;try{const has=S.checks.some(x=>!x.del&&x.kind==='pack'&&/여권/.test(x.text||'')&&!/전자여행/.test(x.text||''));await col('checks').doc('p10').set({kind:'pack',cat:'서류',text:'여권 (둘 다, ETA 신청한 여권)',who:2,done:false,del:has,at:Date.now()})}catch(e){}wishBusy=false}
   {const c=S.checks.find(x=>x.id==='p05');if(S.ready.checks&&c&&!c.del&&!(c.text||'').includes('롯데')){wishBusy=true;try{await col('checks').doc('p05').update({text:'유니폼 (롯데)',who:0})}catch(e){}wishBusy=false}}
   if(S.ready.items&&S.items.some(x=>x.id==='n45')&&!S.items.some(x=>x.id==='n46')){/* 겹치면 진형이 적은 것 기준 + f01 시간 오류 수정 */
     wishBusy=true;try{const g=id=>S.items.find(i=>i.id===id);const add=async(id,t)=>{const x=g(id);if(x&&!x.del&&!(x.memo||'').includes(t))await col('items').doc(id).update({memo:((x.memo||'')+' · '+t).replace(/^ · /,'')})};
