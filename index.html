@@ -181,6 +181,19 @@ const WISH=[["w01", {"kind": "todo", "text": "먹기: 본다이 비치에서 폭
 let wishBusy=false;
 const WISH_OFF=['w08']; /* 포기한 항목: 와이너리 투어 */
 async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
+  if(S.ready.items&&S.items.some(x=>x.id==='n31')&&!S.items.some(x=>x.id==='n34')){/* 1/6 블루마운틴 투어 세부 일정 (시닉월드 안 감) */
+    const P=(t1,t2,name,q,memo)=>({type:'place',d:2,o:50,name,q,t1,t2,memo,del:false,at:Date.now()});
+    const T=[['t01',P('08:00','08:30','블루마운틴 투어 집결 🚌','389 Pitt St Sydney','예약자 성함으로 놀러와 시드니 가이드께 체크인 · 따로 티켓·바우처 없음 · 숙소에서 7시 반쯤 출발')],
+      ['t02',P('08:30','10:00','페더데일 동물원 🐨','Featherdale Sydney Wildlife Park','코알라 인증샷 · 쿼카랑 사진 · 캥거루 먹이주기')],
+      ['t03',P('11:30','12:30','점심 (블루마운틴)','Katoomba NSW','식당이나 카페에서 자유롭게')],
+      ['t04',P('13:00','14:45','자유 산책 · 카툼바 폭포 전망대','Katoomba Falls Lookout','시닉월드는 안 탐')],
+      ['t05',P('15:00','16:00','에코 포인트 · 세 자매봉','Echo Point Lookout Katoomba','블루마운틴 대표 전경')]];
+    wishBusy=true;try{
+      for(const x of S.items)if(!x.del&&x.d===2&&x.type!=='stay'&&!/^t0/.test(x.id)&&/블루마운틴 투어|Blue Mountains/i.test((x.name||'')+(x.q||'')))await col('items').doc(x.id).update({del:true,delAt:Date.now()});
+      for(const[id,d]of T)if(!S.items.some(x=>x.id===id))await col('items').doc(id).set(d);
+      await new Promise(r=>setTimeout(r,2500));
+      {const L=dayEntries(2).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}
+      await col('items').doc('n34').set({type:'memo',d:-1,memo:'patch',del:true,at:Date.now()})}catch(e){}wishBusy=false}
   if(S.ready.items&&S.items.some(x=>x.id==='n30')&&!S.items.some(x=>x.id==='n31')){/* 해변 연속 피하기: 맨리 1/8 → 1/13, 패디스·차이나타운 1/13 → 1/8 */
     wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
       for(const id of ['n10','n11','n12','n13'])await up(id,{d:9});
