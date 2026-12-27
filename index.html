@@ -211,6 +211,14 @@ async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
       await new Promise(r=>setTimeout(r,2000));
       {const L=dayEntries(9).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const t4=S.items.find(x=>x.id==='t04');if(S.ready.items&&t4&&!t4.del&&t4.pv!==8){wishBusy=true;try{await col('items').doc('t04').update({memo:'시닉월드는 안 탐 · 📸 갈 수 있으면 클리프 뷰 전망대 (카툼바 폭포 공원에서 왕복 20분, 세 자매봉·폭포·케이블카가 한 프레임) · 다시 모이는 곳 가이드께 먼저 확인',pv:8})}catch(e){}wishBusy=false}}
+  if(S.ready.items&&S.items.some(x=>x.id==='n35')&&!S.items.some(x=>x.id==='n40')){/* 시드니 피시 마켓 1/13 점심, 차이나타운은 1/12 저녁으로 */
+    wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
+      await col('items').doc('n40').set({type:'place',d:9,o:50,name:'점심: 시드니 피시 마켓 🦞🦪',q:'Sydney Fish Market Blackwattle Bay',t1:'12:30',t2:'14:00',memo:'2026년에 새로 연 수산시장 · 해산물 플래터·굴 · 패디스에서 경전철로 10분쯤 · 매일 7시~22시 (가게마다 다름)',del:false,at:Date.now()});
+      await up('n25',{d:8,t1:'19:00',t2:'20:00',name:'저녁: 차이나타운 오렌지치킨'});
+      await up('n29',{t1:'20:00',t2:'20:30'});
+      await up('n23',{name:'달링하버 산책 + 더 스타 카지노 🎰',t1:'20:30',t2:'22:00'});
+      await new Promise(r=>setTimeout(r,2500));
+      for(const d of [8,9]){const L=dayEntries(d).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const t1=S.items.find(x=>x.id==='t01');if(S.ready.items&&t1&&!t1.del&&t1.pv!==7){wishBusy=true;try{await col('items').doc('t01').update({name:'✅ 블루마운틴 투어 집결 (예약 확정)',memo:'실속 옵션 · 시닉월드 안 탐 · 예약자 성함으로 놀러와 시드니 가이드께 체크인 · 따로 티켓·바우처 없음 · 숙소에서 7시 반쯤 출발',pv:7})}catch(e){}wishBusy=false}}
   if(S.ready.items&&S.items.some(x=>x.id==='n34')&&!S.items.some(x=>x.id==='n35')){/* 꼭 할 것은 앞으로: 맨리 1/8, 시내는 1/13 (다시 하기 예비일) */
     wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
