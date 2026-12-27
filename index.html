@@ -246,6 +246,13 @@ async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
       await new Promise(r=>setTimeout(r,2500));
       for(const d of [6,9]){const L=dayEntries(d).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const r=S.items.find(x=>x.id==='n33');if(S.ready.items&&S.items.some(x=>x.id==='n43')&&r&&!r.del&&!(r.memo||'').includes('셀프웨딩')){wishBusy=true;try{await col('items').doc('n33').update({memo:((r.memo||'')+' · 💍 남는 시간엔 셀프웨딩 스팟에서 사진 (1/9에 못 찍은 곳 · 맥쿼리 체어·힉슨 로드·옵저버토리 힐 선셋 등)').replace(/^ · /,'')})}catch(e){}wishBusy=false}}
+  if(S.ready.items&&S.items.some(x=>x.id==='n43')&&!S.items.some(x=>x.id==='n44')){/* 셀프웨딩 사진: 빈 시간에 겹치지 않게 + 기존 사진 일정 메모에 덧붙임 (1/9는 그대로) */
+    wishBusy=true;try{const W='💍 셀프웨딩 사진도 여기서';const ap=async x=>{if(x&&!x.del&&!(x.memo||'').includes('셀프웨딩'))await col('items').doc(x.id).update({memo:((x.memo||'')+' · '+W).replace(/^ · /,'')})};
+      await col('items').doc('n44').set({type:'place',d:9,o:50,name:'💍 셀프웨딩 사진: 맥쿼리 부인의 의자 · 오페라하우스',q:"Mrs Macquarie's Chair Sydney",t1:'08:00',t2:'09:30',memo:'모닝런 끝나고 숙소 들러 옷 갈아입고 · 아침이라 사람 적고 물결 잔잔 · 1/9에 못 찍은 곳 보충',del:false,at:Date.now()});
+      for(const id of ['f01','n16','n17','n18','n26'])await ap(S.items.find(x=>x.id===id));
+      for(const x of S.items)if(!x.del&&x.d===9&&x.type!=='stay'&&/블루스|Blues Point/i.test((x.name||'')+(x.q||'')))await ap(x);
+      await new Promise(r=>setTimeout(r,2500));
+      {const L=dayEntries(9).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const t1=S.items.find(x=>x.id==='t01');if(S.ready.items&&t1&&!t1.del&&t1.pv!==7){wishBusy=true;try{await col('items').doc('t01').update({name:'✅ 블루마운틴 투어 집결 (예약 확정)',memo:'실속 옵션 · 시닉월드 안 탐 · 예약자 성함으로 놀러와 시드니 가이드께 체크인 · 따로 티켓·바우처 없음 · 숙소에서 7시 반쯤 출발',pv:7})}catch(e){}wishBusy=false}}
   if(S.ready.items&&S.items.some(x=>x.id==='n34')&&!S.items.some(x=>x.id==='n35')){/* 꼭 할 것은 앞으로: 맨리 1/8, 시내는 1/13 (다시 하기 예비일) */
     wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
