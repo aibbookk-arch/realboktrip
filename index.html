@@ -63,6 +63,7 @@ button{cursor:pointer}
 .days button.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .dayhead{display:flex;align-items:baseline;gap:8px;margin:14px 0 4px}
 .dayhead b{font-size:20px}
+.wx{margin:0 0 8px;font-size:14px}
 .tl{list-style:none;margin:0;padding:0 0 0 30px;position:relative}
 .tl::before{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:2px;background:var(--line)}
 .ent{position:relative;margin:10px 0}
@@ -313,12 +314,29 @@ function nowCard(ents){const d=new Date(),now=d.getHours()*60+d.getMinutes();
   let b='';if(cur)b+=row(cur,`지금 · ~${String(Math.floor(cur.en%1440/60)).padStart(2,'0')}:${String(cur.en%60).padStart(2,'0')}`);if(nx)b+=row(nx,`다음 · ${nx.x.type==='flight'?nx.x.dep:nx.x.t1} (${left(nx.st-now)})`);
   if(!b)b=`<p class="mut" style="margin:6px 0 0">${L.length?'오늘 시간 정해 둔 일정은 다 끝났어요 🙌':'오늘 일정에 시간을 넣으면 지금·다음 일정을 여기서 알려 드려요.'}</p>`;
   return `<div class="card now"><b>☀️ 오늘</b>${b}</div>`}
+/* 날씨: 그날 가는 곳 일별 예보 (Open-Meteo, 키 없음). 16일보다 먼 날은 작년 같은 날 기록으로 참고 */
+const WX_TRIP={'2027-01-04':[['인천',37.46,126.44],['시드니',-33.87,151.21],['블루마운틴',-33.71,150.31],['본다이',-33.89,151.27],['시드니',-33.87,151.21],['시드니',-33.87,151.21],['골드코스트',-28.0,153.43],['브리즈번',-27.47,153.03],['시드니',-33.87,151.21],['시드니',-33.87,151.21],['시드니',-33.87,151.21]]};
+const WX={};let wxStore={};try{wxStore=JSON.parse(localStorage.getItem('rbt-wx')||'{}')}catch(e){}
+const wxIcon=c=>c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=48?'🌫️':c<=67?'🌧️':c<=77?'❄️':c<=82?'🌦️':'⛈️';
+function wxPlace(t,i){const L=WX_TRIP[t.start];return L?L[Math.min(i,L.length-1)]:null}
+function wxLine(t,i,ds){const pl=wxPlace(t,i);if(!pl)return '';const [nm,la,lo]=pl,k=ds+la+lo,c=WX[k]||wxStore[k];
+  if(c&&c.at>Date.now()-3*3600e3){if(c.err)return '';const r=`${wxIcon(c.code)} ${Math.round(c.hi)}° / ${Math.round(c.lo)}°`;
+    return `<div class="wx mut">📍 ${esc(nm)} · ${c.past?'작년 이날 '+r+' (참고)':r+(c.rain!=null?' · 비 '+c.rain+'%':'')}</div>`}
+  if(!WX[k]){WX[k]={at:Date.now(),err:true,loading:true};const diff=Math.round((new Date(ds)-new Date(today()))/864e5),past=diff>15;
+    const d0=past?(+ds.slice(0,4)-1)+ds.slice(4):ds;
+    const u=past?`https://archive-api.open-meteo.com/v1/archive?latitude=${la}&longitude=${lo}&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&start_date=${d0}&end_date=${d0}`
+      :`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${d0}&end_date=${d0}`;
+    if(diff<-1){WX[k]={at:Date.now(),err:true};return ''}
+    fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const D=j.daily;if(!D||D.temperature_2m_max?.[0]==null)throw 0;
+      WX[k]={at:Date.now(),past,code:D.weather_code[0],hi:D.temperature_2m_max[0],lo:D.temperature_2m_min[0],rain:D.precipitation_probability_max?.[0]??null};
+      wxStore[k]=WX[k];try{localStorage.setItem('rbt-wx',JSON.stringify(wxStore))}catch(e){}render()}).catch(()=>{WX[k]={at:Date.now(),err:true}})}
+  return `<div class="wx mut">📍 ${esc(nm)} · 날씨 불러오는 중…</div>`}
 function tabPlan(){
   const t=S.trip,n=days(t);
   if(S.day>=n)S.day=n-1;
   let h=gListsCard()+`<div class="days" id="days">${Array.from({length:n},(_,i)=>`<button class="${i===S.day?'on':''}" data-a="day" data-v="${i}">Day ${i+1}</button>`).join('')}</div>`;
   const ds=addD(t.start,S.day),ents=dayEntries(S.day);
-  h+=`<div class="dayhead"><b>Day ${S.day+1}</b><span class="mut">${fmt(ds)}</span><span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm${S.reorder?' pri':''}" data-a="reorder">${S.reorder?'완료':'순서 바꾸기'}</button><button class="btn sm" data-a="day-move">날짜 옮기기</button></span></div>${S.reorder?'<div class="row" style="margin:0 0 8px;align-items:center"><span class="mut" style="flex:1">≡ 를 꾹 잡고 위아래로 끌어 순서를 바꿔요.</span><button class="btn sm" data-a="ro-time">시간순 정렬</button></div>':''}`;
+  h+=`<div class="dayhead"><b>Day ${S.day+1}</b><span class="mut">${fmt(ds)}</span><span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm${S.reorder?' pri':''}" data-a="reorder">${S.reorder?'완료':'순서 바꾸기'}</button><button class="btn sm" data-a="day-move">날짜 옮기기</button></span></div>${wxLine(t,S.day,ds)}${S.reorder?'<div class="row" style="margin:0 0 8px;align-items:center"><span class="mut" style="flex:1">≡ 를 꾹 잡고 위아래로 끌어 순서를 바꿔요.</span><button class="btn sm" data-a="ro-time">시간순 정렬</button></div>':''}`;
   if(!S.ready.items&&!ents.length)return h+`<div class="empty">불러오는 중…</div>`;
   const isToday=ds===today();
   if(isToday)h+=nowCard(ents);
