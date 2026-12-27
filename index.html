@@ -181,6 +181,16 @@ const WISH=[["w01", {"kind": "todo", "text": "먹기: 본다이 비치에서 폭
 let wishBusy=false;
 const WISH_OFF=['w08']; /* 포기한 항목: 와이너리 투어 */
 async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
+  if(S.ready.items&&S.items.some(x=>x.id==='n30')&&!S.items.some(x=>x.id==='n31')){/* 해변 연속 피하기: 맨리 1/8 → 1/13, 패디스·차이나타운 1/13 → 1/8 */
+    wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
+      for(const id of ['n10','n11','n12','n13'])await up(id,{d:9});
+      await up('n14',{d:9,memo:'⛴️ 페리로 서큘러 키 → 숙소에서 쉬기'});
+      await up('n24',{d:4,t1:'11:00',t2:'12:00'});await up('n25',{d:4,t1:'12:30',t2:'13:30',name:'점심: 차이나타운 오렌지치킨'});
+      if(!S.items.some(x=>x.id==='n32'))await col('items').doc('n32').set({type:'place',d:4,o:50,name:'📸 QVB 퀸 빅토리아 빌딩',q:'Queen Victoria Building',t1:'10:00',t2:'10:45',memo:'실내 아케이드 · 비 오면 1/9 아침 스냅 대안',del:false,at:Date.now()});
+      if(!S.items.some(x=>x.id==='n33'))await col('items').doc('n33').set({type:'memo',d:4,o:50,t1:'14:00',memo:'🛏️ 숙소에서 쉬기 · 내일 스냅용 꽃 사기 💐',del:false,at:Date.now()});
+      await new Promise(r=>setTimeout(r,2500));
+      for(const d of [4,9]){const L=dayEntries(d).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}
+      await col('items').doc('n31').set({type:'memo',d:-1,memo:'patch',del:true,at:Date.now()})}catch(e){}wishBusy=false}
   if(S.ready.items&&S.items.some(x=>x.id==='n00')&&!S.items.some(x=>x.id==='n30')){/* 동물원은 블루마운틴 투어에 있어서 1/13 타롱가 빼기 */
     wishBusy=true;try{for(const x of S.items)if(!x.del&&x.d===9&&x.type!=='stay'&&/타롱가|Taronga/i.test((x.name||'')+(x.q||'')+(x.memo||'')))await col('items').doc(x.id).update({del:true,delAt:Date.now()});
       await col('items').doc('n30').set({type:'memo',d:-1,memo:'patch',del:true,at:Date.now()})}catch(e){}wishBusy=false}
