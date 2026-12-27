@@ -187,6 +187,25 @@ async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
       await up('b03',{name:'본다이 → 브론테 해안 산책 (왕복)',q:'Bronte Beach',t1:'09:30',t2:'11:30',memo:'타마라마 지나 브론테까지 갔다가 돌아오기 · 쿠지는 반대 방향이라 패스'});
       await up('b06',{mode:'380번 버스 20~30분 (왓슨스 베이까지 가는 시간대 확인)'});
       await col('items').doc('n36').set({type:'memo',d:-1,memo:'patch',del:true,at:Date.now()})}catch(e){}wishBusy=false}
+  if(S.ready.items&&S.items.some(x=>x.id==='t05')&&!S.items.some(x=>x.id==='t06')){/* 투어 17:30 종료 */
+    wishBusy=true;try{await col('items').doc('t06').set({type:'memo',d:2,o:50,t1:'17:30',memo:'🚌 투어 끝 · 시내 도착 → 기차로 노스 시드니 (15분쯤) → 마트에서 바비큐 장보기',del:false,at:Date.now()});
+      await new Promise(r=>setTimeout(r,2000));
+      {const L=dayEntries(2).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
+  if(S.ready.items&&S.items.some(x=>x.id==='n36')&&!S.items.some(x=>x.id==='n37')){/* 1/7 블로그 순서: 왓슨스 베이 → 본다이 (기존 일정은 살리고 시간·순서만) */
+    wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
+      await up('b08',{from:'서큘러 키',to:'왓슨스 베이',mode:'페리',t1:'08:30',t2:'09:00',name:'서큘러 키 → 왓슨스 베이',memo:'페리에서 하버 뷰'});
+      await col('items').doc('n37').set({type:'place',d:3,o:50,name:'📸 갭 파크 절벽 산책',q:'The Gap Park Watsons Bay',t1:'09:15',t2:'10:15',memo:'바다 절벽 전망 · 블로그 코스',del:false,at:Date.now()});
+      await up('n03',{t1:'10:30',t2:'11:15'});
+      await up('b07',{t1:'11:30',t2:'12:45',memo:'점심으로 · 해변 바로 앞'});
+      await up('b06',{from:'왓슨스 베이',to:'본다이',mode:'380번 버스 20~30분',t1:'12:45',t2:'13:15',name:'왓슨스 베이 → 본다이'});
+      await up('b09',{t1:'13:30',t2:'14:00',memo:'본다이 비치 앞 아사이볼 집 · 땅콩버터 꼭 추가 · 블로그의 Bare Naked Bowls도 근처라 골라서'});
+      await up('b05',{name:'본다이 비치 수영·물놀이 🏊',t1:'14:00',t2:'16:00'});
+      await up('b03',{t1:'16:00',t2:'17:15',memo:'타마라마 지나 브론테까지 갔다가 돌아오기 · 해 질 무렵이라 덜 더움'});
+      await up('b02',{name:'아이스버그 클럽 노을 · 한잔 🌅',q:'Bondi Icebergs Club',t1:'17:30',t2:'19:00',memo:'수영장 뷰 사진도 여기서 · 블로그 코스'});
+      await up('b04',{name:'저녁: 본다이 폭립 🍖 허리케인 그릴',t1:'19:00',t2:'20:30'});
+      await col('items').doc('n38').set({type:'memo',d:3,o:50,t1:'20:30',memo:'🚌 버스나 우버로 숙소',del:false,at:Date.now()});
+      await new Promise(r=>setTimeout(r,2500));
+      {const L=dayEntries(3).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const t1=S.items.find(x=>x.id==='t01');if(S.ready.items&&t1&&!t1.del&&t1.pv!==7){wishBusy=true;try{await col('items').doc('t01').update({name:'✅ 블루마운틴 투어 집결 (예약 확정)',memo:'실속 옵션 · 시닉월드 안 탐 · 예약자 성함으로 놀러와 시드니 가이드께 체크인 · 따로 티켓·바우처 없음 · 숙소에서 7시 반쯤 출발',pv:7})}catch(e){}wishBusy=false}}
   if(S.ready.items&&S.items.some(x=>x.id==='n34')&&!S.items.some(x=>x.id==='n35')){/* 꼭 할 것은 앞으로: 맨리 1/8, 시내는 1/13 (다시 하기 예비일) */
     wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
