@@ -230,6 +230,14 @@ async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
       await col('items').doc('m02').set(Mm(9,'19:15','🥩 저녁: 마트에서 고기 사서 숙소에서 구워 먹기 · 먹고 블루스 포인트 야경'));
       await new Promise(r=>setTimeout(r,2500));
       for(const d of [1,4,9]){const L=dayEntries(d).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
+  if(S.ready.items&&S.items.some(x=>x.id==='n40')&&!S.items.some(x=>x.id==='n42')){/* 1/12 저녁 니카이도, 차이나타운은 구경만 */
+    wishBusy=true;try{const add=(x,t)=>((x.memo||'')+' · '+t).replace(/^ · /,'');
+      await col('items').doc('n42').set({type:'place',d:8,o:50,name:'저녁: 니카이도 야키니쿠 🥩',q:'NIKAIDO Mascot Japanese Yakiniku BBQ Adina Hotel',t1:'18:30',t2:'19:45',memo:'마스콧 아디나 호텔 안 · 공항에서 택시 5~10분 · 태블릿 주문·로봇 서빙',del:false,at:Date.now()});
+      const c=S.items.find(x=>x.id==='n25');if(c&&!c.del)await col('items').doc('n25').update({name:'차이나타운 구경',t1:'20:15',t2:'20:45',memo:add(c,'오렌지치킨은 안 먹어도 됨 · 구경만')});
+      const y=S.items.find(x=>x.id==='n29');if(y&&!y.del)await col('items').doc('n29').update({t1:'20:45',t2:'21:15'});
+      const d=S.items.find(x=>x.id==='n23');if(d&&!d.del)await col('items').doc('n23').update({t1:'21:15',t2:'22:30'});
+      await new Promise(r=>setTimeout(r,2500));
+      {const L=dayEntries(8).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const t1=S.items.find(x=>x.id==='t01');if(S.ready.items&&t1&&!t1.del&&t1.pv!==7){wishBusy=true;try{await col('items').doc('t01').update({name:'✅ 블루마운틴 투어 집결 (예약 확정)',memo:'실속 옵션 · 시닉월드 안 탐 · 예약자 성함으로 놀러와 시드니 가이드께 체크인 · 따로 티켓·바우처 없음 · 숙소에서 7시 반쯤 출발',pv:7})}catch(e){}wishBusy=false}}
   if(S.ready.items&&S.items.some(x=>x.id==='n34')&&!S.items.some(x=>x.id==='n35')){/* 꼭 할 것은 앞으로: 맨리 1/8, 시내는 1/13 (다시 하기 예비일) */
     wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
