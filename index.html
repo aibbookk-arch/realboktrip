@@ -181,6 +181,9 @@ const WISH=[["w01", {"kind": "todo", "text": "먹기: 본다이 비치에서 폭
 let wishBusy=false;
 const WISH_OFF=['w08']; /* 포기한 항목: 와이너리 투어 */
 async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
+  if(S.ready.items&&S.items.some(x=>x.id==='n00')&&!S.items.some(x=>x.id==='n30')){/* 동물원은 블루마운틴 투어에 있어서 1/13 타롱가 빼기 */
+    wishBusy=true;try{for(const x of S.items)if(!x.del&&x.d===9&&x.type!=='stay'&&/타롱가|Taronga/i.test((x.name||'')+(x.q||'')+(x.memo||'')))await col('items').doc(x.id).update({del:true,delAt:Date.now()});
+      await col('items').doc('n30').set({type:'memo',d:-1,memo:'patch',del:true,at:Date.now()})}catch(e){}wishBusy=false}
   if(S.ready.items&&!S.items.some(x=>x.id==='n00')){/* 12/27 전체 점검본 반영 (1/9 웨딩스냅 날은 그대로) */
     const P=(d,t1,t2,name,q,memo)=>({type:'place',d,o:50,name,q,t1,t2,memo,del:false,at:Date.now()}),Mm=(d,t1,memo)=>({type:'memo',d,o:50,t1,memo,del:false,at:Date.now()});
     const N=[['n01',P(1,'11:00','12:30','서리 힐스 브런치 🥧 AP 베이커리','A.P Bakery Paramount House Surry Hills','미트파이 + 루벤 힐스 커피 (같은 팀) · 공항에서 택시·우버 15~20분 · 카페는 오후 3시쯤 닫음')],
