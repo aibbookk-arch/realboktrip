@@ -206,6 +206,10 @@ async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
       await col('items').doc('n38').set({type:'memo',d:3,o:50,t1:'20:30',memo:'🚌 버스나 우버로 숙소',del:false,at:Date.now()});
       await new Promise(r=>setTimeout(r,2500));
       {const L=dayEntries(3).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
+  if(S.ready.items&&!S.items.some(x=>x.id==='n39')){/* 하루는 모닝런: 1/13 하버브리지 */
+    wishBusy=true;try{await col('items').doc('n39').set({type:'place',d:9,o:-1,name:'모닝런 🏃 하버브리지 → 오페라하우스',q:'Sydney Harbour Bridge',t1:'06:30',t2:'07:30',memo:'숙소에서 키리빌리 지나 하버브리지 건너 오페라하우스까지 약 4~5km · 이른 아침이라 덜 덥고 한적 · 돌아올 땐 페리나 기차',del:false,at:Date.now()});
+      await new Promise(r=>setTimeout(r,2000));
+      {const L=dayEntries(9).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const t1=S.items.find(x=>x.id==='t01');if(S.ready.items&&t1&&!t1.del&&t1.pv!==7){wishBusy=true;try{await col('items').doc('t01').update({name:'✅ 블루마운틴 투어 집결 (예약 확정)',memo:'실속 옵션 · 시닉월드 안 탐 · 예약자 성함으로 놀러와 시드니 가이드께 체크인 · 따로 티켓·바우처 없음 · 숙소에서 7시 반쯤 출발',pv:7})}catch(e){}wishBusy=false}}
   if(S.ready.items&&S.items.some(x=>x.id==='n34')&&!S.items.some(x=>x.id==='n35')){/* 꼭 할 것은 앞으로: 맨리 1/8, 시내는 1/13 (다시 하기 예비일) */
     wishBusy=true;try{const up=(id,d)=>S.items.some(x=>x.id===id&&!x.del)?col('items').doc(id).update(d):null;
