@@ -254,6 +254,16 @@ async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
       await new Promise(r=>setTimeout(r,2500));
       {const L=dayEntries(9).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   {const o=S.items.find(x=>x.id==='n43');if(S.ready.items&&o&&!o.del&&!(o.memo||'').includes('선택')){wishBusy=true;try{await col('items').doc('n43').update({name:'(선택) '+o.name,memo:((o.memo||'')+' · 1/13은 사진 스팟 찍는 날 · 아울렛은 시간 되면 · 바뀔 수 있음').replace(/^ · /,'')})}catch(e){}wishBusy=false}}
+  if(S.ready.items&&S.items.some(x=>x.id==='n45')&&!S.items.some(x=>x.id==='n46')){/* 겹치면 진형이 적은 것 기준 + f01 시간 오류 수정 */
+    wishBusy=true;try{const g=id=>S.items.find(i=>i.id===id);const add=async(id,t)=>{const x=g(id);if(x&&!x.del&&!(x.memo||'').includes(t))await col('items').doc(id).update({memo:((x.memo||'')+' · '+t).replace(/^ · /,'')})};
+      {const f=g('f01');if(f&&!f.del)await col('items').doc('f01').update({t1:'16:00',t2:'18:30',pv:6})}await add('f01','짐 맡기고 서큘러 키 쪽 산책');
+      await add('i04','실속 옵션 · 시닉월드 안 탐 · 예약자 성함으로 놀러와 시드니 가이드께 체크인 · 따로 티켓·바우처 없음');
+      {const t=g('t01');if(t&&!t.del)await col('items').doc('t01').update({del:true,delAt:Date.now()})}
+      await add('t06','진형 수정: 월드스퀘어 지하 콜스·아시안마켓 장보고 프린스 알프레드 파크 바비큐');
+      {const p=g('n24'),j=g('my4bk3vz8hyvx');if(p&&!p.del&&j&&!j.del){await col('items').doc('n24').update({del:true,delAt:Date.now()});await add('my4bk3vz8hyvx','📸 인생네컷')}}
+      await col('items').doc('n46').set({type:'memo',d:-1,memo:'patch',del:true,at:Date.now()});
+      await new Promise(r=>setTimeout(r,2500));
+      for(const d of [1,2,9]){const L=dayEntries(d).map(e=>e.it).filter(x=>x.type!=='stay');let k=-1;const ids=L.map((x,j)=>{const m=tmin(x);if(m>=0)k=m;return{id:x.id,k,j}}).sort((a,b)=>a.k-b.k||a.j-b.j).map(o=>o.id);await saveOrder(ids)}}catch(e){}wishBusy=false}
   if(S.ready.items&&S.items.some(x=>x.id==='n43')&&!S.items.some(x=>x.id==='n45')){/* 골드코스트 수영 필수 */
     wishBusy=true;try{const W='🏊 수영 필수 · 빨강·노랑 깃발 사이에서만';let hit=false;
       for(const x of S.items)if(!x.del&&x.d===6&&x.type!=='stay'&&x.id!=='n20'&&/서퍼스|Surfers/i.test((x.name||'')+(x.q||''))){hit=true;if(!(x.memo||'').includes('수영 필수'))await col('items').doc(x.id).update({memo:((x.memo||'')+' · '+W).replace(/^ · /,'')})}
@@ -333,7 +343,7 @@ async function addWish(){if(wishBusy||S.trip?.start!=='2027-01-04')return;
     wishBusy=true;try{await col('items').doc('b09').set({type:'place',d:3,o:3.5,name:'디볼스 아사이볼 🍓',q:'D.Bowls Açaí Bondi',t1:'13:15',t2:'13:45',memo:'본다이 비치 앞 아사이볼 집 · 땅콩버터 꼭 추가 · 테이크아웃해서 해변에서',del:false,at:Date.now()})}catch(e){}wishBusy=false}
   if(S.ready.items&&!S.items.some(x=>x.id==='g01')){/* 1/6(수) 블루마운틴 투어 후 공원 바비큐 */
     wishBusy=true;try{await col('items').doc('g01').set({type:'place',d:2,o:20,name:'공원 바비큐 🍖',q:'St Leonards Park North Sydney',t1:'19:00',t2:'20:30',memo:'투어 끝나고 · 세인트 레너즈 파크 무료 전기 바비큐(먼저 온 사람 순) · 숙소에서 걸어서 15분쯤 · 가는 길에 마트에서 고기·소시지·맥주 사기, 바비큐판에 깔 쿠킹호일 챙기기',del:false,at:Date.now()})}catch(e){}wishBusy=false}
-  {const f1=S.items.find(x=>x.id==='f01');if(S.ready.items&&f1&&f1.pv!==5){wishBusy=true;try{await col('items').doc('f01').update({name:'오페라하우스 · 시드니 시내 산책 📸',t1:'14:00',t2:'17:30',memo:'오페라하우스 → 서큘러 키 → 록스 골목 → 보타닉 가든 걸으며 풍경 사진',pv:5})}catch(e){}wishBusy=false}}
+  {const f1=S.items.find(x=>x.id==='f01');if(S.ready.items&&f1&&(f1.pv||0)<5){wishBusy=true;try{await col('items').doc('f01').update({name:'오페라하우스 · 시드니 시내 산책 📸',t1:'14:00',t2:'17:30',memo:'오페라하우스 → 서큘러 키 → 록스 골목 → 보타닉 가든 걸으며 풍경 사진',pv:5})}catch(e){}wishBusy=false}}
   if(S.ready.items&&!S.items.some(x=>x.id==='f03')){/* 1/5 저녁은 숙소에서 쉬기로 */
     wishBusy=true;try{await col('items').doc('f03').set({type:'memo',d:1,o:12,memo:'🛏️ 저녁은 숙소에서 먹고 일찍 쉬기 (첫날 피곤)',del:false,at:Date.now()});const f2=S.items.find(x=>x.id==='f02');if(f2&&!f2.del)await col('items').doc('f02').update({del:true,delAt:Date.now()})}catch(e){}wishBusy=false}
   if(S.ready.items){/* 1/5(화) 도착날 */
