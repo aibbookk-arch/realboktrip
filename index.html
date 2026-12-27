@@ -64,6 +64,8 @@ button{cursor:pointer}
 .dayhead{display:flex;align-items:baseline;gap:8px;margin:14px 0 4px}
 .dayhead b{font-size:20px}
 .wx{margin:0 0 8px;font-size:14px}
+.pin{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#3B5BDB;color:#fff;font:700 13px/1 system-ui;border:2px solid #fff;box-shadow:0 1px 4px #0005}
+.leaflet-container{font:inherit}
 .tl{list-style:none;margin:0;padding:0 0 0 30px;position:relative}
 .tl::before{content:"";position:absolute;left:13px;top:8px;bottom:8px;width:2px;background:var(--line)}
 .ent{position:relative;margin:10px 0}
@@ -331,6 +333,24 @@ function wxLine(t,i,ds){const pl=wxPlace(t,i);if(!pl)return '';const [nm,la,lo]=
       WX[k]={at:Date.now(),past,code:D.weather_code[0],hi:D.temperature_2m_max[0],lo:D.temperature_2m_min[0],rain:D.precipitation_probability_max?.[0]??null};
       wxStore[k]=WX[k];try{localStorage.setItem('rbt-wx',JSON.stringify(wxStore))}catch(e){}render()}).catch(()=>{WX[k]={at:Date.now(),err:true}})}
   return `<div class="wx mut">📍 ${esc(nm)} · 날씨 불러오는 중…</div>`}
+/* 지도: 장소를 넣으면 좌표를 찾아(OpenStreetMap, 키 없음) 그날 지도에 번호 핀으로 보여 줌. 좌표는 일정 문서에 저장해 둘이 같이 씀 */
+const GEO_Q=[];let geoBusy=false;const GEO_TRY={};
+function geoQueue(list){for(const it of list){const q=rq(it);if(!q||(it.lat!=null&&it.gq===q)||it.geoFail===q||GEO_TRY[it.id+q])continue;GEO_TRY[it.id+q]=1;GEO_Q.push([it.id,q])}if(!geoBusy)geoRun()}
+async function geoRun(){geoBusy=true;while(GEO_Q.length){const [id,q]=GEO_Q.shift();const pl=wxPlace(S.trip||{},S.day);
+  const vb=pl?`&viewbox=${pl[2]-1.5},${pl[1]+1.5},${pl[2]+1.5},${pl[1]-1.5}`:'';
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ko${vb}&q=${encodeURIComponent(q)}`);const j=r.ok?await r.json():null;
+    if(j&&j[0])await col('items').doc(id).update({lat:+j[0].lat,lng:+j[0].lon,gq:q});else if(r.ok)await col('items').doc(id).update({geoFail:q})}catch(e){}
+  await new Promise(r=>setTimeout(r,1100))}geoBusy=false}
+const kmBetween=(a,b)=>{const R=6371,t=x=>x*Math.PI/180,dl=t(b.lat-a.lat),dg=t(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dg/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+function hopText(a,b){if(a.lat==null||b.lat==null)return '';const km=kmBetween(a,b)*1.3;if(km<0.15)return '바로 옆';
+  const walk=Math.round(km/4.8*60);return km<=3?`약 ${km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km'} · 걸어서 ${walk}분`:`약 ${Math.round(km)}km · 차·대중교통 ${Math.max(10,Math.round(km/30*60))}분쯤`}
+let LL=null;function loadLeaflet(){if(LL)return LL;LL=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
+  const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';sc.onload=()=>ok(window.L);sc.onerror=()=>{LL=null;no()};document.head.appendChild(sc)});return LL}
+function drawMap(pts){const el=document.getElementById('daymap');if(!el||!pts.length)return;loadLeaflet().then(L=>{if(!el.isConnected)return;
+  const m=L.map(el,{zoomControl:false,attributionControl:true,scrollWheelZoom:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+  const ll=pts.map(p=>[p.lat,p.lng]);if(ll.length>1)L.polyline(ll,{color:'#3B5BDB',weight:3,dashArray:'6 6'}).addTo(m);
+  pts.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<span class="pin">${p.n}</span>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(m).on('click',()=>A.item&&A.item({dataset:{id:p.id}})));
+  if(ll.length===1)m.setView(ll[0],15);else m.fitBounds(ll,{padding:[24,24],maxZoom:16})}).catch(()=>{el.innerHTML='<p class="mut" style="padding:12px">지도를 불러오지 못했어요.</p>'})}
 function tabPlan(){
   const t=S.trip,n=days(t);
   if(S.day>=n)S.day=n-1;
@@ -342,10 +362,14 @@ function tabPlan(){
   if(isToday)h+=nowCard(ents);
   const stayEnts=ents.filter(e=>e.it.type==='stay');
   let num=0,prev=null;
+  const mp=ents.map(e=>e.it).filter(x=>x.type!=='stay'&&mappable(x));geoQueue(mp);
+  const pts=mp.map((x,i)=>({id:x.id,n:i+1,lat:x.lat,lng:x.lng,ok:x.lat!=null&&x.gq===rq(x)})).filter(p=>p.ok);
+  if(mp.length){h+=S.mapOff?`<button class="btn sm" style="margin:0 0 8px" data-a="map-tog">🗺️ 지도 보기</button>`:`<div class="card" style="padding:0;overflow:hidden;margin-bottom:10px"><div id="daymap" style="height:220px;background:#e9eef5">${pts.length?'':'<p class="mut" style="padding:12px;margin:0">장소 위치를 찾는 중…</p>'}</div><div class="row" style="padding:8px 12px;align-items:center"><span class="mut" style="flex:1;font-size:13px">${pts.length<mp.length?`${mp.length}곳 중 ${pts.length}곳 표시 · 못 찾은 곳은 이름을 영어로 바꿔 보세요`:`${pts.length}곳 · 번호는 아래 일정 순서`}</span><button class="btn sm" data-a="map-tog">접기</button></div></div>`;
+    if(!S.mapOff&&pts.length)queueMicrotask(()=>drawMap(pts))}
   h+=`<ul class="tl">`;
   for(const e of ents.filter(e=>e.it.type!=='stay')){
     const it=e.it,[lb,cl]=TY[it.type]||TY.memo;
-    if(mappable(it)){if(prev&&rq(prev)!==rq(it))h+=`<li class="gap"><a href="${gdir(rq(prev),rq(it))}" target="_blank" rel="noopener">길찾기 ›</a></li>`;prev=it}
+    if(mappable(it)){if(prev&&rq(prev)!==rq(it)){const ht=hopText(prev,it);h+=`<li class="gap">${ht?`<span class="mut">${ht}</span> · `:''}<a href="${gdir(rq(prev),rq(it))}" target="_blank" rel="noopener">길찾기 ›</a></li>`}prev=it}
     let ttl=it.name,ln=[];
     if(it.type==='flight'){ttl=`${it.from||''} ${it.dep||''} → ${it.to||''} ${it.arr||''}${it.nx?' (+1)':''}`;ln.push([it.air,it.fno].filter(Boolean).join(' · '))}
     if(it.type==='move'){ttl=`${it.from||'?'} → ${it.to||'?'}`;ln.push(it.mode||'이동 수단 미정')}
@@ -551,6 +575,7 @@ const A={
   item:el=>{const it=S.items.find(x=>x.id===el.dataset.id);if(it)itemView(it)},
   chk:el=>{const c=S.checks.find(x=>x.id===el.dataset.id);if(c)W(()=>col('checks').doc(c.id).update({done:!c.done,at:Date.now()}))},
   who:el=>{const c=S.checks.find(x=>x.id===el.dataset.id);if(c)W(()=>col('checks').doc(c.id).update({who:((c.who??2)+1)%3}))},
+  'map-tog':()=>{S.mapOff=!S.mapOff;render()},
   'share-day':()=>{if(S.dayRoute)shareOut(`${S.trip?.title||'여행'} ${S.day+1}일차 동선`,S.dayRoute)},
   'chk-del':el=>softDel('checks',el.dataset.id,'항목'),
   'pack-default':async()=>{for(const[c,t]of PACK)if(!await W(()=>col('checks').doc(nid()).set({kind:'pack',cat:c,text:t,who:2,done:false,del:false,at:Date.now()})))return;toast('기본 준비물을 넣었어요')},
