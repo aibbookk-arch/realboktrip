@@ -18,7 +18,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23687187' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px!important;cursor:pointer}input:focus-visible,select:focus-visible,textarea:focus-visible{outline:none;border-color:var(--pri)!important;box-shadow:0 0 0 3px var(--pri2)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .tm{display:block;font-weight:800;font-size:15px;color:var(--pri,#4f6ef7);margin-bottom:2px;letter-spacing:.02em}
 .card.now{border:2px solid var(--pri);}
@@ -88,7 +88,7 @@ button{cursor:pointer}
 .sheet h3{margin:0 0 12px;font-size:20px}
 .f{display:block;margin:10px 0}
 .f span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
-.f input,.f select,.f textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--bg)}
+.f input,.f select,.f textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background-color:var(--bg)}
 .f textarea{min-height:90px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -576,10 +576,10 @@ function tabCheck(){
   let h=`<div class="card"><b>할 일</b>${prog(todo)}${todo.map(row).join('')}<form class="row" data-f="todo" style="margin-top:8px"><input id="todo-in" class="f" style="flex:1;margin:0;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)" placeholder="할 일 추가" maxlength="200"><button class="btn pri">추가</button></form></div>`;
   h+=`<div class="card"><b>준비물</b>${prog(pack)}`;
   for(const c of PCATS){const a=pack.filter(p=>(p.cat||'기타')===c);if(a.length)h+=`<div class="cat">${c}</div>`+a.map(row).join('')}
-  h+=`<form class="row" data-f="pack" style="margin-top:10px"><select id="pack-cat" style="min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 8px">${PCATS.map(c=>`<option>${c}</option>`).join('')}</select><input id="pack-in" style="flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)" placeholder="준비물 추가" maxlength="200"><button class="btn pri">추가</button></form>`;
+  h+=`<form class="row" data-f="pack" style="margin-top:10px"><select id="pack-cat" style="min-height:44px;border:1px solid var(--line);border-radius:12px;background-color:var(--bg);padding:0 12px;font-size:15px">${PCATS.map(c=>`<option>${c}</option>`).join('')}</select><input id="pack-in" style="flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)" placeholder="준비물 추가" maxlength="200"><button class="btn pri">추가</button></form>`;
   if(!pack.length&&S.ready.checks)h+=`<button class="btn" style="width:100%;margin-top:10px" data-a="pack-default">해외여행 기본 준비물 넣기</button>`;
   const others=S.trips.filter(t=>t.id!==S.tid&&!t.del);
-  if(others.length)h+=`<div class="row" style="margin-top:10px"><select id="copy-from" style="flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:0 8px">${others.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select><button class="btn" data-a="pack-copy">준비물 가져오기</button></div>`;
+  if(others.length)h+=`<div class="row" style="margin-top:10px"><select id="copy-from" style="flex:1;min-height:44px;border:1px solid var(--line);border-radius:12px;background-color:var(--bg);padding:0 12px">${others.map(t=>`<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select><button class="btn" data-a="pack-copy">준비물 가져오기</button></div>`;
   h+=`<p class="mut">이름표를 누르면 누가 챙길지 바뀌어요.</p></div>`;
   return h;
 }
