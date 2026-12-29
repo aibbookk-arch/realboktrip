@@ -585,33 +585,39 @@ function tabCheck(){
   return h;
 }
 
+/* 트리플 방식: 지출마다 '결제한 사람' + '나눠 낼 사람'. 둘 다면 공동경비(1/N), 한 명이면 개인경비 */
+const shareOf=c=>Array.isArray(c.with)&&c.with.length?c.with.filter(i=>i===0||i===1):(c.split===0||c.split===1?[c.split]:[0,1]);
 function tabMoney(){
-  const t=S.trip,nm=names(),cs=live(S.costs);
-  const total=cs.reduce((s,c)=>s+toKRW(c),0),bud=+t.budget||0;
-  const paid=[0,0];cs.forEach(c=>{if(c.by===0||c.by===1)paid[c.by]+=toKRW(c)});
-  const missing=[...new Set(cs.filter(c=>c.cur!=='KRW'&&!(+t.rates?.[c.cur])).map(c=>c.cur))];
-  let h=`<div class="card"><div class="mut">쓴 돈 (원화 환산)</div><div class="big">${won(total)}</div>`;
-  if(bud){const p=total/bud*100;h+=`<div class="prog${p>100?' over':''}"><i style="width:${Math.min(100,p)}%"></i></div><div class="mut">예산 ${won(bud)} 중 ${p.toFixed(0)}% · ${total>bud?'초과 '+won(total-bud):'남은 돈 '+won(bud-total)}</div>`}
-  else h+=`<div class="mut">설정 탭에서 예산을 넣으면 남은 돈을 보여 줘요.</div>`;
+  const t=S.trip,nm=names(),all=live(S.costs),mine=!!S.costMine;
+  const part=c=>{const sh=shareOf(c);return mine?(sh.includes(me)?toKRW(c)/sh.length:0):toKRW(c)};
+  const cs=mine?all.filter(c=>shareOf(c).includes(me)):all;
+  const total=cs.reduce((s,c)=>s+part(c),0),bud=+t.budget||0;
+  const missing=[...new Set(all.filter(c=>c.cur!=='KRW'&&!(+t.rates?.[c.cur])).map(c=>c.cur))];
+  let h=`<div class="seg" role="tablist" style="display:flex;gap:6px;margin-bottom:10px"><button class="btn sm${mine?'':' pri'}" data-a="cost-view" data-v="all" aria-pressed="${!mine}">전체 지출</button><button class="btn sm${mine?' pri':''}" data-a="cost-view" data-v="mine" aria-pressed="${mine}">내 비용만 보기</button></div>`;
+  h+=`<div class="card"><div class="mut">${mine?esc(nm[me]??'나')+' 몫 (공동경비는 1/N)':'쓴 돈 (원화 환산)'}</div><div class="big">${won(Math.round(total))}</div>`;
+  if(bud&&!mine){const p=total/bud*100;h+=`<div class="prog${p>100?' over':''}"><i style="width:${Math.min(100,p)}%"></i></div><div class="mut">예산 ${won(bud)} 중 ${p.toFixed(0)}% · ${total>bud?'초과 '+won(total-bud):'남은 돈 '+won(bud-total)}</div>`}
+  else if(!mine)h+=`<div class="mut">설정 탭에서 예산을 넣으면 남은 돈을 보여 줘요.</div>`;
   if(missing.length)h+=`<p class="mut" style="color:var(--hot)">${missing.join(', ')} 환율이 없어 원화 합계에서 빠졌어요. 아래에서 환율을 넣어 주세요.</p>`;
-  const byCat=CATS.map(c=>[c,cs.filter(x=>x.cat===c).reduce((s,x)=>s+toKRW(x),0)]).filter(x=>x[1]>0);
+  const byCat=CATS.map(c=>[c,cs.filter(x=>x.cat===c).reduce((s,x)=>s+part(x),0)]).filter(x=>x[1]>0);
   const mx=Math.max(1,...byCat.map(x=>x[1]));
-  if(byCat.length)h+=`<div class="bars" style="margin-top:12px">${byCat.map(([c,v])=>`<div class="br"><span>${c}</span><div><i style="width:${v/mx*100}%"></i></div><span>${won(v)}</span></div>`).join('')}</div>`;
-  /* 정산: '같이' 지출만 반반, 각자 몫은 본인 부담. 남의 몫을 대신 냈으면 그만큼 돌려받음 */
-  const sp=c=>c.split===0||c.split===1?c.split:'both';
-  const shared=[0,0],own=[0,0];let owe=0; /* owe>0 : 1번이 0번에게 줄 돈 */
-  cs.forEach(c=>{if(c.by!==0&&c.by!==1)return;const v=toKRW(c),w=sp(c);
-    if(w==='both'){shared[c.by]+=v;owe+=c.by===0?v/2:-v/2}else{own[w]+=v;if(w!==c.by)owe+=c.by===0?v:-v}});
-  const sh=shared[0]+shared[1];
-  h+=`<div class="settle"><div>같이 쓴 돈 ${won(sh)}${sh?` <span style="font-weight:500">(${esc(nm[0])} ${won(shared[0])} · ${esc(nm[1])} ${won(shared[1])} 냄)</span>`:''}</div><div style="font-weight:500;margin:2px 0 6px">각자 쓴 돈 · ${esc(nm[0])} ${won(own[0])} · ${esc(nm[1])} ${won(own[1])}</div>${Math.abs(owe)<1?'정산할 돈이 없어요':`${esc(owe>0?nm[1]:nm[0])} → ${esc(owe>0?nm[0]:nm[1])} ${won(Math.round(Math.abs(owe)))} 보내면 정산 끝`}</div></div>`;
-  const curs=Object.keys(CUR).filter(c=>c!=='KRW'&&(cs.some(x=>x.cur===c)||c===(t.cur||'AUD')));
+  if(byCat.length)h+=`<div class="bars" style="margin-top:12px">${byCat.map(([c,v])=>`<div class="br"><span>${c}</span><div><i style="width:${v/mx*100}%"></i></div><span>${won(Math.round(v))}</span></div>`).join('')}</div>`;
+  h+=`</div>`;
+  /* 1/N 정산 */
+  const paid=[0,0],owed=[0,0];let pub=0;
+  all.forEach(c=>{const v=toKRW(c),sh=shareOf(c);if(c.by===0||c.by===1)paid[c.by]+=v;sh.forEach(i=>owed[i]+=v/sh.length);if(sh.length>1)pub+=v});
+  const bal=[paid[0]-owed[0],paid[1]-owed[1]],g=Math.round(bal[0]);
+  h+=`<div class="card"><div class="row" style="justify-content:space-between"><b>1/N 정산</b><span class="mut">공동경비 ${won(Math.round(pub))}</span></div>
+  <div class="ntab" style="display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 12px;margin-top:10px;font-size:15px"><span></span><span class="mut" style="text-align:right">결제한 돈</span><span class="mut" style="text-align:right">내야 할 몫</span>${[0,1].map(i=>`<b>${esc(nm[i]??'')}</b><span style="text-align:right">${won(Math.round(paid[i]))}</span><span style="text-align:right">${won(Math.round(owed[i]))}</span>`).join('')}</div>
+  <div class="settle" style="margin-top:10px">${Math.abs(g)<1?'정산할 돈이 없어요':`${esc(g>0?nm[1]:nm[0])} → ${esc(g>0?nm[0]:nm[1])} ${won(Math.abs(g))} 보내면 정산 끝`}</div></div>`;
+  const curs=Object.keys(CUR).filter(c=>c!=='KRW'&&(all.some(x=>x.cur===c)||c===(t.cur||'AUD')));
   h+=`<div class="card"><b>환율</b> <span class="mut">1단위 = 원</span>${curs.map(c=>`<label class="f"><span>${c}</span><input id="rate-${c}" inputmode="decimal" data-rate="${c}" value="${esc(t.rates?.[c]??'')}" placeholder="예: 900"></label>`).join('')}</div>`;
   h+=`<button class="btn pri" style="width:100%" data-a="cost-add">지출 추가</button>`;
   const groups={};cs.forEach(c=>{const k=c.pre?'여행 전 결제':(c.date||'날짜 없음');(groups[k]??=[]).push(c)});
   const keys=Object.keys(groups).sort((a,b)=>a==='여행 전 결제'?-1:b==='여행 전 결제'?1:a<b?-1:1);
-  for(const k of keys){const g=groups[k];h+=`<div class="card"><div class="row" style="justify-content:space-between"><b>${k.includes('-')?fmt(k):esc(k)}</b><span class="mut">${won(g.reduce((s,c)=>s+toKRW(c),0))}</span></div>${g.map(c=>`<div class="li cost" data-a="cost" data-id="${esc(c.id)}" role="button" tabindex="0" title="눌러서 수정" style="cursor:pointer"><div class="tx" style="text-align:left;padding:6px 0"><b>${esc(c.title||c.cat)}</b><br><span class="mut">${esc(c.cat)} · ${esc(nm[c.by]??'')} 냄 · ${c.split===0||c.split===1?esc(nm[c.split]??'')+' 것':'같이'} ${c.pay?'· '+esc(c.pay):''}</span></div><span class="amt">${esc(fmtAmt(c))}${c.cur!=='KRW'?`<small>${won(toKRW(c))}</small>`:''}</span><span class="mut" aria-hidden="true" style="font-size:18px">›</span></div>`).join('')}</div>`}
-  if(!cs.length)h+=`<div class="empty">${S.ready.costs?'아직 기록한 지출이 없어요.':'불러오는 중…'}</div>`;
-  if(cs.length)h+=`<button class="btn" style="width:100%" data-a="csv">엑셀용(CSV)으로 복사</button>`;
+  const tag=c=>{const sh=shareOf(c);return sh.length>1?`<span style="display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--pri2);color:var(--pri)">공동경비</span>`:`<span style="display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--bg);color:var(--mut);border:1px solid var(--line)">${esc(nm[sh[0]]??'')} 개인</span>`};
+  for(const k of keys){const gp=groups[k];h+=`<div class="card"><div class="row" style="justify-content:space-between"><b>${k.includes('-')?fmt(k):esc(k)}</b><span class="mut">${won(Math.round(gp.reduce((s,c)=>s+part(c),0)))}</span></div>${gp.map(c=>`<div class="li cost" data-a="cost" data-id="${esc(c.id)}" role="button" tabindex="0" title="눌러서 수정" style="cursor:pointer"><div class="tx" style="text-align:left;padding:6px 0"><b>${esc(c.title||c.cat)}</b> ${tag(c)}<br><span class="mut">${esc(c.cat)} · ${esc(nm[c.by]??'')} 결제 ${c.pay?'· '+esc(c.pay):''}</span></div><span class="amt">${esc(fmtAmt(c))}${mine&&shareOf(c).length>1?`<small>내 몫 ${won(Math.round(part(c)))}</small>`:c.cur!=='KRW'?`<small>${won(toKRW(c))}</small>`:''}</span><span class="mut" aria-hidden="true" style="font-size:18px">›</span></div>`).join('')}</div>`}
+  if(!cs.length)h+=`<div class="empty">${S.ready.costs?(mine?'내 몫으로 들어간 지출이 없어요.':'아직 기록한 지출이 없어요.'):'불러오는 중…'}</div>`;
+  if(all.length)h+=`<button class="btn" style="width:100%" data-a="csv">엑셀용(CSV)으로 복사</button>`;
   return h;
 }
 
@@ -730,13 +736,13 @@ async function softDel(c,id,label){
 function costForm(c){
   const t=S.trip,nm=names(),cur={cur:c?.cur||t.cur||'AUD',by:c?.by??me,cat:c?.cat||'식비',date:c?.date||(today()>=t.start&&today()<=t.end?today():t.start),...(c||{})};
   const dec=CUR[cur.cur]??0;
-  modal(`<h3>${c?'지출 수정':'지출 추가'}</h3><form>${F('cf-title','내용','maxlength="80" placeholder="예: 블루마운틴 투어"',cur.title)}<div class="two">${F('cf-amt','금액','inputmode="decimal" required',c?(c.amt/10**dec):'')}<label class="f"><span>통화</span><select id="cf-cur">${Object.keys(CUR).map(k=>`<option ${k===cur.cur?'selected':''}>${k}</option>`).join('')}</select></label><label class="f"><span>항목</span><select id="cf-cat">${CATS.map(k=>`<option ${k===cur.cat?'selected':''}>${k}</option>`).join('')}</select></label>${F('cf-date','날짜','type="date"',cur.date)}<label class="f"><span>낸 사람</span><select id="cf-by">${nm.map((n,i)=>`<option value="${i}" ${i===cur.by?'selected':''}>${esc(n)}</option>`).join('')}</select></label><label class="f"><span>누구 몫</span><select id="cf-split"><option value="both" ${cur.split!==0&&cur.split!==1?'selected':''}>같이 (반반 정산)</option>${nm.map((n,i)=>`<option value="${i}" ${cur.split===i?'selected':''}>${esc(n)} 것 (각자)</option>`).join('')}</select></label>${F('cf-pay','결제 수단','maxlength="20" placeholder="카드, 현금"',cur.pay)}</div><label class="chk"><input type="checkbox" id="cf-pre" ${cur.pre?'checked':''}> 여행 전에 미리 결제 (항공권·숙소 등)</label><label class="f"><span>메모</span><textarea id="cf-memo" maxlength="500">${esc(cur.memo||'')}</textarea></label><div class="row"><button type="button" class="btn" data-x>취소</button>${c?'<button type="button" class="btn del" data-d>삭제</button>':''}<button class="btn pri" style="flex:1">저장</button></div></form>`,s=>{
+  modal(`<h3>${c?'지출 수정':'지출 추가'}</h3><form>${F('cf-title','내용','maxlength="80" placeholder="예: 블루마운틴 투어"',cur.title)}<div class="two">${F('cf-amt','금액','inputmode="decimal" required',c?(c.amt/10**dec):'')}<label class="f"><span>통화</span><select id="cf-cur">${Object.keys(CUR).map(k=>`<option ${k===cur.cur?'selected':''}>${k}</option>`).join('')}</select></label><label class="f"><span>항목</span><select id="cf-cat">${CATS.map(k=>`<option ${k===cur.cat?'selected':''}>${k}</option>`).join('')}</select></label>${F('cf-date','날짜','type="date"',cur.date)}<label class="f"><span>낸 사람</span><select id="cf-by">${nm.map((n,i)=>`<option value="${i}" ${i===cur.by?'selected':''}>${esc(n)}</option>`).join('')}</select></label><div class="f" style="grid-column:1/-1"><span>나눠 낼 사람 <small class="mut">(둘 다 = 공동경비 1/N · 한 명 = 개인경비)</small></span><div class="row" style="gap:8px;flex-wrap:wrap">${nm.map((n,i)=>`<label class="chk" style="margin:0;padding:8px 12px;border:1px solid var(--line);border-radius:999px"><input type="checkbox" class="cf-with" value="${i}" ${(c?shareOf(c):[0,1]).includes(i)?'checked':''}> ${esc(n)}</label>`).join('')}</div></div>${F('cf-pay','결제 수단','maxlength="20" placeholder="카드, 현금"',cur.pay)}</div><label class="chk"><input type="checkbox" id="cf-pre" ${cur.pre?'checked':''}> 여행 전에 미리 결제 (항공권·숙소 등)</label><label class="f"><span>메모</span><textarea id="cf-memo" maxlength="500">${esc(cur.memo||'')}</textarea></label><div class="row"><button type="button" class="btn" data-x>취소</button>${c?'<button type="button" class="btn del" data-d>삭제</button>':''}<button class="btn pri" style="flex:1">저장</button></div></form>`,s=>{
     s.querySelector('[data-x]').onclick=close;
     s.querySelector('[data-d]')&&(s.querySelector('[data-d]').onclick=()=>{close();softDel('costs',c.id,'지출')});
     s.querySelector('form').onsubmit=async e=>{e.preventDefault();
       const v=k=>s.querySelector('#cf-'+k);const cu=v('cur').value,dc=CUR[cu]??0;
-      const raw=+v('amt').value.replace(/,/g,'');if(!(raw>0))return toast('금액을 숫자로 넣어 주세요');
-      const d={title:v('title').value.trim(),amt:Math.round(raw*10**dc),cur:cu,cat:v('cat').value,date:v('date').value,by:+v('by').value,split:v('split').value==='both'?'both':+v('split').value,pay:v('pay').value.trim(),pre:v('pre').checked,memo:v('memo').value.trim(),at:Date.now(),del:false};
+      const raw=+v('amt').value.replace(/,/g,'');if(!(raw>0))return toast('금액을 숫자로 넣어 주세요');if(!s.querySelector('.cf-with:checked'))return toast('나눠 낼 사람을 한 명 이상 골라 주세요');
+      const d={title:v('title').value.trim(),amt:Math.round(raw*10**dc),cur:cu,cat:v('cat').value,date:v('date').value,by:+v('by').value,with:[...s.querySelectorAll('.cf-with:checked')].map(x=>+x.value),pay:v('pay').value.trim(),pre:v('pre').checked,memo:v('memo').value.trim(),at:Date.now(),del:false};
       if(await W(()=>c?col('costs').doc(c.id).update(d):col('costs').doc(nid()).set(d)))close();
     };
   });
@@ -769,7 +775,8 @@ const A={
   'pack-copy':async()=>{const id=$('#copy-from').value;try{const s=await S.db.collection(`trips/${id}/checks`).get();const a=s.docs.map(d=>d.data()).filter(x=>x.kind==='pack'&&!x.del);if(!a.length)return toast('그 여행에는 준비물이 없어요');for(const x of a)if(!await W(()=>col('checks').doc(nid()).set({kind:'pack',cat:x.cat||'기타',text:x.text,who:x.who??2,done:false,del:false,at:Date.now()})))return;toast(`준비물 ${a.length}개를 가져왔어요`)}catch(e){toast(errMsg(e))}},
   'cost-add':()=>costForm(),
   cost:el=>{const c=S.costs.find(x=>x.id===el.dataset.id);if(c)costForm(c)},
-  csv:async()=>{const nm=names(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['날짜','여행전','항목','내용','금액','통화','원화환산','낸사람','누구몫','결제수단','메모'],...live(S.costs).map(c=>[c.date,c.pre?'O':'',c.cat,c.title,c.amt/10**(CUR[c.cur]??0),c.cur,Math.round(toKRW(c)),nm[c.by],c.split===0||c.split===1?nm[c.split]:'같이',c.pay,c.memo])];try{await navigator.clipboard.writeText(rows.map(r=>r.map(q).join(',')).join('\n'));toast('복사했어요. 엑셀이나 구글 시트에 붙여 넣으세요')}catch(e){toast('복사하지 못했어요')}},
+  'cost-view':el=>{S.costMine=el.dataset.v==='mine';render()},
+  csv:async()=>{const nm=names(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['날짜','여행전','항목','내용','금액','통화','원화환산','결제한사람','나눠낼사람','결제수단','메모'],...live(S.costs).map(c=>[c.date,c.pre?'O':'',c.cat,c.title,c.amt/10**(CUR[c.cur]??0),c.cur,Math.round(toKRW(c)),nm[c.by],shareOf(c).map(i=>nm[i]).join('/'),c.pay,c.memo])];try{await navigator.clipboard.writeText(rows.map(r=>r.map(q).join(',')).join('\n'));toast('복사했어요. 엑셀이나 구글 시트에 붙여 넣으세요')}catch(e){toast('복사하지 못했어요')}},
   'log-del':el=>softDel('logs',el.dataset.id,'기록'),
   me:el=>{me=+el.dataset.v;try{localStorage.setItem('tripMe',me)}catch(e){}render()},
   restore:el=>W(()=>col(el.dataset.c).doc(el.dataset.id).update({del:false})),
