@@ -512,12 +512,20 @@ function hopText(a,b){if(a.lat==null||b.lat==null)return '';const km=kmBetween(a
   const walk=Math.round(km/4.8*60);return km<=3?`약 ${km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km'} · 걸어서 ${walk}분`:`약 ${Math.round(km)}km · 차·대중교통 ${Math.max(10,Math.round(km/30*60))}분쯤`}
 let LL=null;function loadLeaflet(){if(LL)return LL;LL=new Promise((ok,no)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
   const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';sc.onload=()=>ok(window.L);sc.onerror=()=>{LL=null;no()};document.head.appendChild(sc)});return LL}
-function drawMap(pts){const el=document.getElementById('daymap');if(!el||!pts.length)return;loadLeaflet().then(L=>{if(!el.isConnected)return;
-  const m=L.map(el,{zoomControl:false,attributionControl:true,scrollWheelZoom:false});L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
-  const ll=pts.map(p=>[p.lat,p.lng]);if(ll.length>1)L.polyline(ll,{color:'#3B5BDB',weight:3,dashArray:'6 6'}).addTo(m);
-  pts.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<span class="pin">${p.n}</span>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(m).on('click',()=>A.item&&A.item({dataset:{id:p.id}})));
-  if(ll.length===1)m.setView(ll[0],15);else m.fitBounds(ll,{padding:[24,24],maxZoom:16})}).catch(()=>{el.innerHTML='<p class="mut" style="padding:12px">지도를 불러오지 못했어요.</p>'})}
-function tabPlan(){
+/* 지도는 한 번 만들고 계속 재사용 (다시 그릴 때마다 새로 만들면 깜빡이고 느림) */
+let MAPEL=null,MAP=null,MAPLAYER=null,MAPKEY='';
+function drawMap(pts){const slot=document.getElementById('daymap');if(!slot||!pts.length)return;
+  if(!MAPEL){MAPEL=document.createElement('div');MAPEL.style.cssText='height:220px;background:#e9eef5'}
+  slot.replaceWith(MAPEL);MAPEL.id='daymap';
+  loadLeaflet().then(L=>{if(!MAPEL.isConnected)return;
+    if(!MAP){MAP=L.map(MAPEL,{zoomControl:false,attributionControl:true,scrollWheelZoom:false,fadeAnimation:false});
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd',attribution:'© OpenStreetMap © CARTO',keepBuffer:4}).addTo(MAP);MAPLAYER=L.layerGroup().addTo(MAP)}
+    else MAP.invalidateSize();
+    const key=S.day+'|'+pts.map(p=>p.id+':'+p.n+':'+p.lat+','+p.lng).join(';');if(key===MAPKEY)return;MAPKEY=key;
+    MAPLAYER.clearLayers();const ll=pts.map(p=>[p.lat,p.lng]);if(ll.length>1)L.polyline(ll,{color:'#3B5BDB',weight:3,dashArray:'6 6'}).addTo(MAPLAYER);
+    pts.forEach(p=>L.marker([p.lat,p.lng],{icon:L.divIcon({className:'',html:`<span class="pin">${p.n}</span>`,iconSize:[26,26],iconAnchor:[13,13]})}).addTo(MAPLAYER).on('click',()=>A.item&&A.item({dataset:{id:p.id}})));
+    if(ll.length===1)MAP.setView(ll[0],15,{animate:false});else MAP.fitBounds(ll,{padding:[24,24],maxZoom:16,animate:false})}).catch(()=>{MAPEL.innerHTML='<p class="mut" style="padding:12px">지도를 불러오지 못했어요.</p>'})}
+function tabPlan(){loadLeaflet().catch(()=>{});
   const t=S.trip,n=days(t);
   if(S.day>=n)S.day=n-1;
   let h=gListsCard()+`<div class="days" id="days">${Array.from({length:n},(_,i)=>`<button class="${i===S.day?'on':''}" data-a="day" data-v="${i}">Day ${i+1}</button>`).join('')}</div>`;
