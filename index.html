@@ -372,7 +372,7 @@ function watchTrips(){
     S.trips=s.docs.map(d=>({id:d.id,...d.data()}));
     if(!s.metadata.fromCache){S.tripsReady=true;clearTimeout(timer);sync('동기화됨')}else sync('저장된 사본',true);
     if(S.tid){S.trip=S.trips.find(t=>t.id===S.tid)||null}
-    render();
+    rr();
   },e=>{clearTimeout(timer);sync('다시 연결 중',true);render();setTimeout(watchTrips,4000)});
 }
 let retryT=0,spaceFails=0;
@@ -385,7 +385,7 @@ function openTrip(id){
   if(S.trip){const n=diff(S.trip.start,today());S.day=n>=0&&n<days(S.trip)?n:0}else S.day=0;
   if(!S.db){render();return}
   for(const n of['items','checks','costs','logs']){
-    S.unsub.push(col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));S.ready[n]=!s.metadata.fromCache;if((n==='checks'&&S.ready.checks)||(n==='items'&&S.ready.items&&S.ready.checks))addWish();render()},e=>{sync('다시 연결 중',true);render();const t=S.tid;clearTimeout(retryT);retryT=setTimeout(()=>{if(S.tid===t){S.unsub.forEach(f=>f());S.unsub=[];S.tid=null;openTrip(t)}},4000)}));
+    S.unsub.push(col(n).onSnapshot(s=>{S[n]=s.docs.map(d=>({id:d.id,...d.data()}));S.ready[n]=!s.metadata.fromCache;if((n==='checks'&&S.ready.checks)||(n==='items'&&S.ready.items&&S.ready.checks))addWish();rr()},e=>{sync('다시 연결 중',true);render();const t=S.tid;clearTimeout(retryT);retryT=setTimeout(()=>{if(S.tid===t){S.unsub.forEach(f=>f());S.unsub=[];S.tid=null;openTrip(t)}},4000)}));
   }
   render();
 }
@@ -426,7 +426,9 @@ function dayEntries(d){
 }
 
 /* ---------- render ---------- */
-function render(){if(drag){window.__rp=1;return}
+/* 데이터가 한꺼번에 들어올 때 화면을 한 번만 다시 그림 (깜빡임·느림 방지) */
+let RRQ=0;function rr(){if(RRQ)return;RRQ=requestAnimationFrame(()=>{RRQ=0;render()});setTimeout(()=>{if(RRQ){cancelAnimationFrame(RRQ);RRQ=0;render()}},250)}
+function render(){if(RRQ){cancelAnimationFrame(RRQ);RRQ=0}if(drag){window.__rp=1;return}
   const a=$('#app');const focus=document.activeElement?.id;
   if(S.gate==='auth'||S.gate==='login'){a.innerHTML=renderLogin();return}
   if(!CODE){a.innerHTML=renderCode();return}
@@ -497,7 +499,7 @@ function wxLine(t,i,ds){const pl=wxPlace(t,i);if(!pl)return '';const [nm,la,lo]=
     if(diff<-1){WX[k]={at:Date.now(),err:true};return ''}
     fetch(u).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const D=j.daily;if(!D||D.temperature_2m_max?.[0]==null)throw 0;
       WX[k]={at:Date.now(),past,code:D.weather_code[0],hi:D.temperature_2m_max[0],lo:D.temperature_2m_min[0],rain:D.precipitation_probability_max?.[0]??null};
-      wxStore[k]=WX[k];try{localStorage.setItem('rbt-wx',JSON.stringify(wxStore))}catch(e){}render()}).catch(()=>{WX[k]={at:Date.now(),err:true}})}
+      wxStore[k]=WX[k];try{localStorage.setItem('rbt-wx',JSON.stringify(wxStore))}catch(e){}rr()}).catch(()=>{WX[k]={at:Date.now(),err:true}})}
   return `<div class="wx mut">📍 ${esc(nm)} · 날씨 불러오는 중…</div>`}
 /* 지도: 장소를 넣으면 좌표를 찾아(OpenStreetMap, 키 없음) 그날 지도에 번호 핀으로 보여 줌. 좌표는 일정 문서에 저장해 둘이 같이 씀 */
 const GEO_Q=[];let geoBusy=false;const GEO_TRY={};
@@ -865,7 +867,7 @@ function watchSpace(){
       if(was==='ok'){location.reload();return}
       S.gate=m?.status==='pending'?'pending':'request';
     }
-    render();
+    if(was===S.gate&&was==='ok')rr();else render();
   },e=>{spaceFails++;if(spaceFails>=3){S.initErr=fsErr(e);S.gate='error';render()}setTimeout(watchSpace,4000)});
 }
 async function claimSpace(){
